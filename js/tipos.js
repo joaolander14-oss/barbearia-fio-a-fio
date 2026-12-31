@@ -1,6 +1,7 @@
 // Os modelos de cada item: como na vida real, há mais de um tipo de navalha, tesoura, pente...
 import * as THREE from 'three';
 import { navalha, penteDeMao } from './itens.js';
+import { TECNICAS } from './tintura.js';
 
 const mat = (cor, o = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: .5, ...o });
 const aco = mat('#d5dade', { metalness: .92, roughness: .2 }), escuro = mat('#8e949c', { metalness: .8, roughness: .45 });
@@ -114,6 +115,7 @@ const tingir = (g, de, para) => g.traverse(o => { if (o.material && o.material.c
 
 // cada tipo: l = tamanho da área de corte, irrita = o quanto incomoda, p = chance de cortar, mm = altura que fica
 export const TIPOS = {
+  tinta: TECNICAS,
   navalha: [
     { nome: 'Clássica', dica: 'aço carbono, cabo dobrável', m: navalha },
     { nome: 'Navalhete', dica: 'lâmina descartável, irrita um pouco menos', m: navalhete, irrita: .8 },

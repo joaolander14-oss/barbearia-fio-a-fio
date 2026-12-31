@@ -202,7 +202,7 @@ export function montarSalao(cena) {
   poe(placa(['CORTE', 'a partir de R$ 15'], .62, .42), 1.5, 1.95, -1.55);
   poe(placa(['NOTA 90: gorjeta', 'NOTA 70: paga', 'NOTA 50: paga metade', 'ABAIXO: não paga'], .62, .56), 1.5, 1.35, -1.55);
   poe(placa(['CARECA · MILITAR', 'DEGRADÊ · MOICANO', 'SOCIAL · TIGELINHA', 'BARBA · RISQUINHO'], .72, .52, '#d9c9a0'), -1.55, 1.75, -1.55);
-  poe(placa(['BARBEARIA', 'FIO A FIO'], 1.5, .55, '#5a1f1a', '#f3dfa8'), -2.99, 2.25, .9, Math.PI / 2);
+  poe(placa(['SALÃO', 'FIO A FIO'], 1.5, .55, '#5a1f1a', '#f3dfa8'), -2.99, 2.25, .9, Math.PI / 2);
   poe(placa(['FIADO SÓ', 'NO DIA 32'], .6, .4), 2.99, 1.9, .85, -Math.PI / 2);
 
   // porta

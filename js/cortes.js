@@ -385,11 +385,39 @@ familia('Longos', [
   ['nucalonga', 'Nuca raspada curta', { topo: 100, lados: 100, nuca: .7, linha: 0 }],
 ]);
 
-export const CORTES = lista.map(c => {
-  const r = c.r, longo = c.fam === 'Longos';
-  const f = r.menos ? (n, o) => o - r.menos : receita(r);
+// degradês combinados com o estilo de cima e um acabamento
+const ESTILOS = [
+  ['soc', 'Social', { topo: 40, lados: 16 }], ['crop', 'Crop', { topo: 30, franja: 19, lados: 8, forma: 'francesa' }], ['top', 'Topete', { topo: 85, tras: 35, lados: 16, forma: 'topete' }],
+  ['pen', 'Penteado', { topo: 65, lados: 16, forma: 'penteado' }], ['uni', 'Universitário', { topo: 40, lados: 16, forma: 'ivy' }], ['ret', 'Topo reto', { topo: 45, lados: 10, forma: 'quadrado' }],
+  ['fra', 'Franjado', { topo: 45, franja: 65, lados: 16, forma: 'franja' }], ['lad', 'De lado', { topo: 75, curto: 19, lados: 16, forma: 'assimetrico' }],
+];
+const FINAIS = [['', '', {}], ['v', ' com nuca em V', { pontaNuca: 'V' }], ['re', ' com nuca reta', { pontaNuca: 'reta' }], ['ri', ' com risca', { des: 'risca' }], ['ra', ' com raio', { des: 'raio' }]];
+for (const [fade, fam] of [['baixo', 'Estilo + degradê baixo'], ['medio', 'Estilo + degradê médio'], ['alto', 'Estilo + degradê alto'], ['navalhado', 'Estilo + navalhado']])
+  familia(fam, ESTILOS.flatMap(([a, nome, r]) => FINAIS.map(([b, sufixo, extra]) => [`x${fade}${a}${b}`, `${nome} ${fade === 'navalhado' ? 'navalhado' : 'degradê ' + (fade === 'medio' ? 'médio' : fade)}${sufixo}`, { ...r, ...extra, fade }])));
+
+// ---------- salão ----------
+const FRANJAS = [['', '', null], ['m', ' com franja micro', 22], ['c', ' com franja curta', 45], ['r', ' com franja cortininha', 90]];
+const comFranja = (r, f) => !f ? r : { ...r, franja: f, forma: r.forma || 'franja' };
+const PONTAS = [
+  ['reto', '', mm => ({ topo: mm })], ['cam', ' em camadas', mm => ({ topo: mm, alto: Math.round(mm * .65), forma: 'camadas' })],
+  ['bico', ' de bico', mm => ({ topo: mm + 15, lados: mm + 5, nuca: Math.round(mm * .55), linha: .2 })], ['inv', ' invertido', mm => ({ topo: mm, lados: Math.round(mm * .6), nuca: mm + 20, linha: .2 })],
+  ['ass', ' assimétrico', mm => ({ topo: mm + 10, curto: Math.round(mm * .5), forma: 'assimetrico' })],
+];
+for (const [mm, fam, nome] of [[90, 'Chanel curto', 'Chanel curto'], [115, 'Chanel no queixo', 'Chanel no queixo'], [135, 'Long bob', 'Long bob'], [160, 'Médios', 'Corte médio'], [185, 'Longos de salão', 'Corte no ombro']])
+  familia(fam, PONTAS.flatMap(([a, sufixo, faz]) => FRANJAS.filter(([, , f]) => !f || a !== 'cam').map(([b, sf, f]) => [`s${mm}${a}${b}`, `${nome}${sufixo}${sf}`, comFranja(faz(mm), f)])));
+familia('Longos de salão', [15, 30, 45, 60, 90].flatMap(menos => FRANJAS.slice(1).map(([b, sf, f]) => [`ap${menos}${b}`, `Aparar ${String(menos / 10).replace('.', ',')} cm${sf}`, { menos, franja: f }])));
+familia('Curtos femininos', [['pix', 'Pixie', 70], ['joa', 'Joãozinho', 48], ['boy', 'Curtinho repicado', 32]].flatMap(([a, nome, topo]) =>
+  [[6, ' rente'], [13, ''], [25, ' cheio']].flatMap(([lados, sl]) => [['', '', null], ['f', ' com franja', topo + 20], ['l', ' com franja longa', topo + 45]].map(([b, sf, f]) =>
+    [`f${a}${lados}${b}`, `${nome}${sl}${sf}`, comFranja({ topo, lados }, f)]))));
+
+export const DE_SALAO = new Set(['Longos', 'Chanel curto', 'Chanel no queixo', 'Long bob', 'Médios', 'Longos de salão', 'Curtos femininos']);
+const COMPRIDAS = new Set([...DE_SALAO].filter(f => f !== 'Curtos femininos'));
+const vistos = new Set();
+export const CORTES = lista.filter(c => { const chave = [c.id, c.nome, JSON.stringify(c.r, Object.keys(c.r).sort())]; if (chave.some(k => vistos.has(k))) return false; chave.forEach(k => vistos.add(k)); return true; }).map(c => {
+  const r = c.r, longo = COMPRIDAS.has(c.fam);
+  const f = r.menos ? (n, o) => r.franja && n[2] > .42 && n[1] > .42 ? Math.min(r.franja, o - r.menos) : o - r.menos : receita(r);
   const partes = [];
-  if (r.menos) partes.push(`tirar ${r.menos / 10} cm com a tesoura`);
+  if (r.menos) partes.push(`tirar ${r.menos / 10} cm com a tesoura${r.franja ? `, franja ${r.franja} mm` : ''}`);
   else {
     if (r.topo === 0) partes.push('tudo na navalha');
     else if (r.topo === .7) partes.push('máquina sem pente');

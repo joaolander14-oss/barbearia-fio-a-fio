@@ -13,6 +13,7 @@ import { CORTANDO, ESPERA, IRRITADO, NERVOSO } from './falas.js';
 import { dizer, calar, falando, temVoz, alternaVoz } from './voz.js';
 import { regiao, quantoIrrita, nivel } from './raiva.js';
 import { TIPOS, modeloTipo } from './tipos.js';
+import { CORES, TECNICAS, pintaFio, notaCor, fraseCor } from './tintura.js';
 import { PEGADAS, MAO_TESOURA, pegaCilindro, pegaLivre } from './pegada.js';
 
 const $ = s => document.querySelector(s);
@@ -64,7 +65,7 @@ const DICAS = {
   locao: 'acalma a pele depois da navalha', talco: 'tira os fios grudados no rosto', medidor: 'mostra quantos milímetros faltam', espelhoMao: 'clique para o cliente conferir a nuca', cafe: 'clique para servir: melhora o humor',
   chapinha: 'alisa o fio', babyliss: 'enrola o fio', esponja: 'forma cachinhos fechados', pomada: 'modela sem endurecer', descolorante: 'clareia até o platinado', escova: 'dá volume', radio: 'trocar de estação', ventilador: 'liga e sopra os fios soltos',
 };
-const TINTAS = ['#e8e4d8', '#d9b257', '#b5341f', '#d63384', '#2563c9', '#27a35a', '#6b3fa0', '#111113'];
+const TINTAS = [...CORES.map(c => c[0]), '#00c8ff'];   // a última é a cor livre
 let ferr = 'tesoura', pente = 4, corTinta = 2, guia = false;
 
 const maoDir = new THREE.Group(); cena.add(maoDir);
@@ -194,14 +195,14 @@ function andaTrajeto(dt) {
 function montaPedido(pedido) {
   atual.pedido = pedido;
   atual.alvo = alvos(atual.cli.cabelo, pedido);
-  atual.preco = pedido.corte.preco + pedido.barba.preco + (pedido.risco ? 6 : 0);
+  atual.preco = pedido.corte.preco + pedido.barba.preco + (pedido.risco ? 6 : 0) + (pedido.cor ? TECNICAS.find(t => t.id === pedido.cor.tec).preco : 0);
   retrato.monta(atual);
-  const extras = (pedido.barba.id !== 'manter' ? `, ${pedido.barba.nome}` : '') + (pedido.risco ? ' e um risquinho na sobrancelha' : '');
+  const extras = (pedido.barba.id !== 'manter' ? `, ${pedido.barba.nome}` : '') + (pedido.risco ? ' e um risquinho na sobrancelha' : '') + (pedido.cor ? ` e pintar: ${fraseCor(pedido.cor)}` : '');
   atual.extra = pedido.extra ?? null;
   balao(`${sorteiaFala(PESSOAL[atual.cli.pf.nome].oi)} Quero <b>${pedido.corte.nome}</b>${extras}.${atual.extra ? ' ' + PEDIDO_EXTRA[atual.extra] : ''}`);
   tempoBalao = 7;
   $('#pedido').innerHTML = `<b>${atual.cli.pf.nome} quer ficar assim</b><br><i>${descreveCabelo(atual.cli.pf)}</i><br><span>${pedido.corte.nome}</span><small>${pedido.corte.dica}</small>` +
-    (atual.cli.pf.barba ? `<small>Barba: ${pedido.barba.nome}</small>` : '') + (pedido.risco ? '<small>Risquinho na ponta de uma sobrancelha</small>' : '') + (atual.extra ? `<small><b>Extra:</b> ${PEDIDO_EXTRA[atual.extra]}</small>` : '') + `<small>Capa preferida: ${CAPAS.find(c => c.id === atual.cli.pf.gosto).nome}</small><em>R$ ${atual.preco}</em>`;
+    (atual.cli.pf.barba ? `<small>Barba: ${pedido.barba.nome}</small>` : '') + (pedido.cor ? `<small><b>Cor:</b> ${fraseCor(pedido.cor)} <span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${CORES[pedido.cor.cor][0]}"></span></small>` : '') + (pedido.risco ? '<small>Risquinho na ponta de uma sobrancelha</small>' : '') + (atual.extra ? `<small><b>Extra:</b> ${PEDIDO_EXTRA[atual.extra]}</small>` : '') + `<small>Capa preferida: ${CAPAS.find(c => c.id === atual.cli.pf.gosto).nome}</small><em>R$ ${atual.preco}</em>`;
 }
 
 function chamar(n = 0) {
@@ -425,7 +426,7 @@ function tesourada(x, y, hit, parte) {
         for (const [px, py] of [[x0, y0], [x, y], [x0 + rx, y0 + ry]]) { const [d, k] = aPonto(px, py, ax, ay, dx, dy); if (d < folga) { pega = true; t = k; break; } }
       }
       if (pega) {
-        if (h.cortar(i, Math.max((j - 1 + t) * h.len[i] / (P - 1), .0012), soltos, mat)) n++;
+        if (h.cortar(i, Math.max((j - 1 + t) * h.len[i] / (P - 1), dedos.on ? dedos.mm / 1000 : .0012), soltos, mat)) n++;
         break;
       }
     }
@@ -435,6 +436,19 @@ function tesourada(x, y, hit, parte) {
 }
 
 let cortados = 0, carga = 0, somTufo = 0;
+
+// tesoura entre os dedos: os dedos seguram a mecha e a lâmina nunca passa da medida escolhida
+const dedos = { on: false, mm: 45 };
+const comTesoura = () => ferr === 'tesoura' || ferr === 'desbaste' || (ferr === 'navalha' && tipo().desbaste);
+function mudaDedos(d) { dedos.on = true; dedos.mm = clamp(dedos.mm + d, 3, 230); som.ui(); hud(); }
+function alternaDedos() { dedos.on = !dedos.on; som.clique(); aviso(dedos.on ? `Entre os dedos: não corta menos que ${dedos.mm} mm` : 'Tesoura solta', 3); hud(); }
+function mostraDedos() {
+  const el = $('#dedos'), ve = estado === 'corte' && comTesoura();
+  el.style.display = ve ? 'flex' : 'none';
+  if (!ve) return;
+  el.querySelector('.liga').classList.toggle('on', dedos.on);
+  el.querySelector('b').textContent = `${dedos.mm} mm`;
+}
 function retorno(dt) {
   somTufo -= dt;
   carga += ((cortados > 0 ? Math.min(1, cortados / 60) : 0) - carga) * Math.min(1, dt * 14);
@@ -610,7 +624,7 @@ function usa(dt) {
     if (hit) noPincel(hit.local, .16, i => { if (!h.gel[i]) { h.gel[i] = 1; h.lift[i] = Math.max(h.lift[i], .78); h.molhado[i] = .25; h.pinta(i); h.mudouForma(i); } });
   } else if (ferr === 'tinta') {
     const c = new THREE.Color(TINTAS[corTinta]);
-    if (hit) noPincel(hit.local, .17, i => { h.tinta[i * 3] += (c.r - h.tinta[i * 3]) * .25; h.tinta[i * 3 + 1] += (c.g - h.tinta[i * 3 + 1]) * .25; h.tinta[i * 3 + 2] += (c.b - h.tinta[i * 3 + 2]) * .25; h.pinta(i); });
+    if (hit) noPincel(hit.local, .17, i => { if (h.grupo[i] !== 1) pintaFio(h, i, c, tipo().id || 'todo'); });
   } else if (ferr === 'tonico') {
     if (hit) { noPincel(hit.local, .2, i => h.crescer(i, dt * .05)); couroSujo = true; }
   }
@@ -648,7 +662,7 @@ const FORMA = {
   esponja: { raio: .2, faz(h, i) { h.onda[i] = chega(h.onda[i], .9, .2); h.freq[i] = chega(h.freq[i], 3.1, .25); h.gravidade[i] = chega(h.gravidade[i], .05, .2); h.lift[i] = chega(h.lift[i], .8, .1); h.mudouForma(i); } },
   pomada: { raio: .17, faz(h, i) { h.lift[i] = chega(h.lift[i], .5, .2); h.gravidade[i] = chega(h.gravidade[i], .22, .2); h.pomada ||= new Uint8Array(h.N); h.pomada[i] = 1; h.mudouForma(i); } },
   escova: { raio: .23, faz(h, i) { h.lift[i] = Math.min(.75, h.lift[i] + .025); h.onda[i] *= .985; h.mudouForma(i); } },
-  descolorante: { raio: .16, faz(h, i) { for (let k = 0; k < 3; k++) h.tinta[i * 3 + k] = chega(h.tinta[i * 3 + k], PLATINA[k], .09); h.pinta(i); } },
+  descolorante: { raio: .16, faz(h, i) { for (let k = 0; k < 3; k++) for (const v of [h.tinta, h.tintaP]) v[i * 3 + k] = chega(v[i * 3 + k], PLATINA[k], .09); h.pinta(i); } },
 };
 // quanto do cabelo que sobrou recebeu o acabamento pedido
 function fezExtra(h, tipo) {
@@ -1012,6 +1026,11 @@ function entrega() {
   paraUso(); fechaEscolhas();
   const c = atual.cli, notas = avaliar(c.cabelo, atual.alvo), sujo = soltos.noCliente();
   const descontos = [];
+  const cor = atual.pedido.cor;
+  if (cor) {
+    notas.cor = notaCor(c.cabelo, cor);
+    notas.nota = Math.round(notas.nota * .7 + notas.cor * .3);
+  }
   const d1 = Math.min(12, Math.round(sujo.cabeca / 120)); if (d1) descontos.push([`Fios grudados no rosto (${sujo.cabeca})`, d1]);
   const d2 = c.capa.visible ? Math.min(5, Math.round(sujo.roupa / 600)) : 10;
   if (d2) descontos.push([c.capa.visible ? 'Capa cheia de cabelo' : 'Cortou sem capa', d2]);
@@ -1036,7 +1055,7 @@ function entrega() {
   nota >= 70 ? som.bom() : som.ruim();
   $('#resultado .corpo').innerHTML = `<h2>Nota ${nota}</h2>
     <p class="fala">“${fala}”</p>
-    <table>${['cabelo', 'desenho', 'barba', 'sobrancelha'].filter(k => k in notas).map(k => `<tr><td>${k}</td><td>${notas[k]}</td></tr>`).join('')}
+    <table>${['cabelo', 'desenho', 'cor', 'barba', 'sobrancelha'].filter(k => k in notas).map(k => `<tr><td>${k}</td><td>${notas[k]}</td></tr>`).join('')}
     ${descontos.map(d => `<tr class="menos"><td>${d[0]}</td><td>−${d[1]}</td></tr>`).join('')}
     ${gorjeta ? `<tr><td>Gorjeta do bom atendimento</td><td>R$ ${gorjeta}</td></tr>` : ''}
     <tr class="total"><td>Pagamento</td><td>R$ ${atual.pago}</td></tr></table>
@@ -1075,11 +1094,12 @@ function hud() {
   $('#naMao').innerHTML = `<b>${ferr === 'maquina' ? PENTES[pente].nome : NOMES[ferr]}</b> <span>${DICAS[ferr]}</span> <kbd>E</kbd> trocar na bancada`;
   $('#tintas').style.display = estado === 'corte' && ferr === 'tinta' ? 'flex' : 'none';
   mostraTipos();
+  mostraDedos();
   [...$('#tintas').children].forEach((b, i) => b.classList.toggle('on', i === corTinta));
   const t = {
     livre: '<kbd>W A S D</kbd> anda · arraste para olhar · <kbd>E</kbd> chama ou pega a vassoura · <kbd>C</kbd> caderno de cortes · <kbd>V</kbd> voz · <kbd>M</kbd> som',
     corte: {
-      cortar: '<kbd>botão do mouse</kbd> corta · <kbd>A D</kbd> rodeia · <kbd>W S</kbd> altura · <kbd>roda</kbd> aproxima · <kbd>botão direito</kbd> gira o retrato · <kbd>R</kbd> amplia · <kbd>Q</kbd> gira a lâmina · <kbd>Z X</kbd> troca de pente · <kbd>T</kbd> tipo do item · <kbd>H</kbd> guia · <kbd>segure espaço</kbd> corte pronto',
+      cortar: '<kbd>botão do mouse</kbd> corta · <kbd>A D</kbd> rodeia · <kbd>W S</kbd> altura · <kbd>roda</kbd> aproxima · <kbd>botão direito</kbd> gira o retrato · <kbd>R</kbd> amplia · <kbd>Q</kbd> gira a lâmina · <kbd>Z X</kbd> troca de pente · <kbd>T</kbd> tipo do item · <kbd>F</kbd> entre os dedos · <kbd>H</kbd> guia · <kbd>segure espaço</kbd> corte pronto',
       secar: '<kbd>segure o botão</kbd> sopra os fios soltos · <kbd>A D</kbd> rodeia · <kbd>espaço</kbd> está bom',
       alcool: '<kbd>botão do mouse</kbd> álcool no pezinho e na nuca · <kbd>A D</kbd> rodeia · <kbd>espaço</kbd> olhar no espelho',
     }[etapa],
@@ -1090,6 +1110,7 @@ function hud() {
 }
 function mostraTipos() {
   const el = $('#tipos'), lista = estado === 'corte' && TIPOS[ferr];
+  el.style.bottom = ferr === 'tinta' ? (innerWidth < 700 ? '200px' : '156px') : '';
   el.style.display = lista ? 'flex' : 'none';
   if (!lista) return;
   if (el.dataset.ferr !== ferr) {
@@ -1101,7 +1122,9 @@ function mostraTipos() {
   el.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i));
   el.querySelector('small').textContent = `T troca · ${lista[i].dica}`;
 }
-TINTAS.forEach((c, i) => { const b = document.createElement('button'); b.style.background = c; b.onclick = () => { corTinta = i; hud(); }; $('#tintas').appendChild(b); });
+$('#dedos .liga').onclick = alternaDedos;
+for (const b of document.querySelectorAll('#dedos [data-d]')) b.onclick = () => mudaDedos(+b.dataset.d);
+TINTAS.forEach((c, i) => { if (i === CORES.length) { const l = document.createElement('input'); l.type = 'color'; l.value = c; l.title = 'qualquer cor'; l.oninput = () => { TINTAS[i] = l.value; corTinta = i; hud(); }; l.onclick = () => { corTinta = i; hud(); }; $('#tintas').appendChild(l); return; } const b = document.createElement('button'); b.title = CORES[i][1]; b.style.background = c; b.onclick = () => { corTinta = i; hud(); }; $('#tintas').appendChild(b); });
 $('#btVolta').onclick = volta;
 $('#btProximo').onclick = () => despede(true);
 $('#btNao').onclick = () => despede(false);
@@ -1156,6 +1179,8 @@ addEventListener('keydown', e => {
   if (k === 'KeyM') { const l = alternaSom(); alternaVoz(l); }
   if (k === 'KeyV') aviso(alternaVoz() ? (temVoz() ? 'Voz ligada' : 'Este aparelho não tem voz em português') : 'Voz desligada', 3);
   if (k === 'KeyQ' && estado === 'corte') giraLinha();
+  if (k === 'KeyF' && estado === 'corte' && comTesoura()) alternaDedos();
+  if ((k === 'Minus' || k === 'Equal') && estado === 'corte' && comTesoura()) mudaDedos((k === 'Equal' ? 1 : -1) * (e.shiftKey ? 10 : 1));
   if (k === 'KeyT' && estado === 'corte') trocaTipo((escolha[ferr] || 0) + 1);
   if ((k === 'KeyZ' || k === 'KeyX') && estado === 'corte' && etapa === 'cortar') setPente(clamp(pente + (k === 'KeyX' ? 1 : -1), 0, PENTES.length - 1));
   if (k === 'KeyR' && estado === 'corte') amplia();

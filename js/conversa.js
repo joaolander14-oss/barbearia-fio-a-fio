@@ -51,6 +51,13 @@ export const ERRO = [
 
 // cumprimento e manias de cada freguês
 export const PESSOAL = {
+  'Letícia': { oi: ['Oi! Marquei horário… mentira, vim no susto.', 'Cheguei! Hoje eu quero sair outra.'], papo: ['Tenho casamento sábado.', 'Vi um vídeo e me apaixonei pela cor.', 'Meu cabelo tem vontade própria.'] },
+  'Dona Neusa': { oi: ['Boa tarde, minha filha… meu filho.', 'Vim fazer o cabelo pro almoço de domingo.'], papo: ['Meu neto passou no concurso.', 'Faço cabelo toda quinzena há vinte anos.', 'Trouxe revista pra mostrar.'] },
+  'Camila': { oi: ['Oi, tudo certo?', 'Tô precisando me cuidar.'], papo: ['Saí do plantão agora.', 'Se ficar bom eu volto com a minha irmã.', 'Meu cabelo anda ressecado.'] },
+  'Priscila': { oi: ['Olá! Posso sentar?', 'Vim dar um trato no visual.'], papo: ['Tenho entrevista amanhã.', 'Quero algo prático de secar.', 'Na última vez cortaram demais.'] },
+  'Jéssica': { oi: ['E aí! Bora ousar?', 'Cheguei com foto e tudo.'], papo: ['Quero cor que apareça de longe.', 'Minha mãe vai infartar.', 'Vou num show hoje.'] },
+  'Tia Lurdes': { oi: ['Ô de casa!', 'Cheguei, e com fome.'], papo: ['Trouxe pão de queijo.', 'Sabe a novela? Não me conta.', 'Branco não quero nenhum.'] },
+  'Rafaela': { oi: ['Oii!', 'Cheguei no salão certo?'], papo: ['Faço faculdade de design.', 'Tô deixando crescer faz dois anos.', 'Só as pontas… ou não.'] },
   'Seu Ananias': { oi: ['Boa tarde, meu filho.', 'Cheguei. Devagar, mas cheguei.'], papo: ['No meu tempo barbeiro também arrancava dente.', 'Fui músico de banda, sabia?', 'Minhas costas anunciam chuva.', 'Guardo meu primeiro pente até hoje.'] },
   'Tonho da Feira': { oi: ['Olha o freguês! Fresquinho!', 'Vim correndo, deixei a banca com o menino.'], papo: ['A manga tá um mel essa semana.', 'Três por dez, quem vai querer… desculpa, é o costume.', 'Acordo às três da manhã todo santo dia.'] },
   'Valdeci': { oi: ['E aí, beleza?', 'Fala, mestre.'], papo: ['Tô juntando pra trocar a moto.', 'Meu chefe nem sabe que eu saí.', 'Fim de semana tem pescaria.'] },

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Barbearia Fio a Fio</title>
+<title>Salão Fio a Fio</title>
 <link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -46,8 +46,15 @@
   #naMao b { color: #ffd27a; }
   #tintas { display: none; position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); gap: 4px; }
   #tintas button { width: 30px; height: 30px; border: 2px solid #3a2615; }
+  #tintas { flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(94vw, 390px); }
+  #tintas input { width: 30px; height: 30px; padding: 0; border: 2px dashed #fff; background: none; cursor: pointer; }
+  #tintas input.on { transform: scale(1.2); border-style: solid; }
   #tintas button.on { border-color: #fff; transform: scale(1.2); }
   #tipos { display: none; position: fixed; bottom: 104px; left: 50%; transform: translateX(-50%); gap: 4px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 94vw; }
+  #dedos { display: none; position: fixed; bottom: 166px; left: 50%; transform: translateX(-50%); gap: 4px; align-items: center; width: max-content; }
+  #dedos button { font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid #f6e8cd66; border-radius: 6px; background: #140e0acc; color: #f6e8cd; cursor: pointer; }
+  #dedos button.on { background: #ffd27a; color: #2a1a0c; }
+  #dedos b { min-width: 58px; text-align: center; color: #ffd27a; text-shadow: 0 1px 3px #000; }
   #tipos button { font: inherit; font-size: 12px; padding: 4px 9px; border: 1px solid #f6e8cd66; border-radius: 6px; background: #140e0acc; color: #f6e8cd; cursor: pointer; }
   #tipos button.on { background: #f6e8cd; color: #2a1a0c; border-color: #fff; }
   #tipos small { flex-basis: 100%; text-align: center; font-size: 11px; color: #f6e8cd; text-shadow: 0 1px 3px #000; }
@@ -80,7 +87,7 @@
   @media (max-width: 1000px) {
     #retrato:not(.grande) { width: 160px; } #pedido { font-size: 12px; } #pedido span { font-size: 15px; }
     #balao { left: 10px; right: 186px; top: 64px; transform: none; max-width: none; min-width: 0; font-size: 14px; }
-    #naMao span { display: none; } #naMao { bottom: 50px; } #tintas, #progresso { bottom: 96px; } #dica { bottom: 130px; } #tipos { bottom: 150px; }
+    #naMao span { display: none; } #naMao { bottom: 50px; } #tintas, #progresso { bottom: 96px; } #dica { bottom: 130px; } #tipos { bottom: 150px; } #dedos { bottom: 225px; }
   }
   #capas { display: none; position: fixed; inset: 0; background: #000a; align-items: center; justify-content: center; z-index: 5; }
   #capas .folha { width: min(860px, 96vw); height: auto; max-height: 92vh; overflow-y: auto; }
@@ -111,6 +118,7 @@
 <div id="naMao" class="painel"></div>
 <div id="tintas"></div>
 <div id="tipos"></div>
+<div id="dedos"><button class="liga">✌ Entre os dedos (F)</button><button data-d="-10">−10</button><button data-d="-1">−1</button><b></b><button data-d="1">+1</button><button data-d="10">+10</button></div>
 <div id="progresso"><i></i></div>
 <div id="dica"></div>
 <div id="aviso"></div>
@@ -130,12 +138,12 @@
   <div id="cartoes"></div>
 </div></div>
 <div id="titulo"><div class="painel">
-  <h1>Barbearia Fio a Fio</h1>
+  <h1>Salão Fio a Fio</h1>
   <p>Cada fio é um fio: corte, veja cair e varra depois.</p>
   <p>Chame o cliente no banco (<kbd>E</kbd>). Na bancada (<kbd>E</kbd>) pegue a maquininha, os pentes e o resto. Deixe igual ao retrato e <b>segure espaço</b> para finalizar.</p>
   <p>Escolha quem vem do banco, e cuidado: olho, nariz e orelha irritam. Os clientes falam em voz alta (<kbd>V</kbd>).</p>
-  <p><kbd>C</kbd> abre o caderno com os mais de 200 cortes.</p>
-  <button id="btJogar">Abrir a barbearia</button>
+  <p><kbd>C</kbd> abre o caderno com os mais de 500 cortes. Tem coloração: raiz, ombré, mechas, luzes e arco-íris.</p>
+  <button id="btJogar">Abrir o salão</button>
 </div></div>
 <script type="module" src="./js/jogo.js"></script>
 </body>

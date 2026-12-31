@@ -1,6 +1,7 @@
 // O retrato do corte pedido e as fotos do caderno (desenhados num segundo renderizador).
 import * as THREE from 'three';
 import { Cliente, fiosDoPerfil, alvos, BARBAS } from './cliente.js';
+import { aplicaCor } from './tintura.js';
 
 export function criaRetrato(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -46,6 +47,7 @@ export function criaRetrato(canvas) {
         const pe = f.grupo === 0 && emPe ? emPe(f.n) : 0;
         return { ...f, len: at.alvo[i], lift: pe || f.lift, gel: pe ? 1 : 0 };
       }));
+      if (at.pedido.cor) aplicaCor(cli.cabelo, at.pedido.cor);
       cli.cabelo.envia(); cli.capa.visible = true; cli.cabelo.usaCapa(true); cli.humor(1);
       sc.add(cli.grupo); ang = at.pedido.corte.desenho ? 1.55 : .6; el = .08; dist = at.pedido.corte.desenho ? .7 : .84; desenha();
     },

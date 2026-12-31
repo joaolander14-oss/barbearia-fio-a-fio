@@ -4,7 +4,8 @@ import { R, GRUPO, MIN, Cabelo, PERFIL_CAPA, PERFIL_TRONCO, golaZ, achatado, pre
 import { criaCabeca, sorteiaRosto, pintaRosto } from './rosto.js';
 import { mao as criaMao } from './maos.js';
 import { CAPAS, texturaCapa, golaNoPescoco } from './itens.js';
-import { CORTES, FAMILIAS } from './cortes.js';
+import { CORTES, FAMILIAS, DE_SALAO } from './cortes.js';
+import { sorteiaCor } from './tintura.js';
 export { CORTES, FAMILIAS };
 
 const sorteia = a => a[Math.floor(Math.random() * a.length)];
@@ -36,8 +37,8 @@ function pesado(pares) {
   return pares[0][0];
 }
 const CAMISAS = ['#2f6f8f', '#8f3b2f', '#3d7a48', '#d8a23a', '#54467e', '#c9c9c9', '#2b2b30'];
-const NOMES = ['Seu Ananias', 'Tonho da Feira', 'Valdeci', 'Professor Ubiratã', 'Jurandir', 'Zé do Gás', 'Dona Cida', 'Maristela', 'Kauã', 'Seu Orlando', 'Nivaldo', 'Bia', 'Edmilson', 'Juninho do Pão'];
-const MULHERES = ['Dona Cida', 'Maristela', 'Bia'];
+const NOMES = ['Letícia', 'Dona Neusa', 'Camila', 'Priscila', 'Jéssica', 'Tia Lurdes', 'Rafaela', 'Seu Ananias', 'Tonho da Feira', 'Valdeci', 'Professor Ubiratã', 'Jurandir', 'Zé do Gás', 'Dona Cida', 'Maristela', 'Kauã', 'Seu Orlando', 'Nivaldo', 'Bia', 'Edmilson', 'Juninho do Pão'];
+const MULHERES = ['Dona Cida', 'Maristela', 'Bia', 'Letícia', 'Dona Neusa', 'Camila', 'Priscila', 'Jéssica', 'Tia Lurdes', 'Rafaela'];
 const MENINOS = ['Kauã', 'Juninho do Pão'];
 
 // linha do cabelo: altura mínima (y da normal) conforme o ângulo a partir da testa
@@ -66,7 +67,7 @@ export function novoPerfil() {
   const velho = /Seu|Professor/.test(nome);
   const cor = velho && Math.random() < .75 ? CORES_CABELO[8 + (Math.random() < .4 ? 1 : 0)] : CORES_CABELO[pesado([[0, 22], [1, 20], [2, 18], [3, 12], [4, 8], [5, 7], [6, 3], [7, 5], [8, 2], [9, 1], [10, 1], [11, 1]])];
   const textura = pesado([['liso', 30], ['ondulado', 24], ['cacheado', 24], ['crespo', 22]]);
-  const tamanho = pesado([['curto', 30], ['medio', 34], ['comprido', 21], ['enorme', mulher ? 30 : 15]]);
+  const tamanho = pesado(mulher ? [['curto', 8], ['medio', 27], ['comprido', 35], ['enorme', 30]] : [['curto', 30], ['medio', 34], ['comprido', 21], ['enorme', 15]]);
   return {
     nome, mulher, menino, rosto: sorteiaRosto(mulher || menino),
     pele: sorteia(PELES), camisa: sorteia(CAMISAS), cor,
@@ -406,13 +407,16 @@ export function sorteiaPedido(pf, fios, corteId, recentes = []) {
     const cabem = CORTES.filter(c => possivel(fios, c));
     const novos = cabem.filter(c => !recentes.includes(c.id));
     // sorteia primeiro a família, para um grupo grande não dominar
-    const base = novos.length ? novos : cabem;
+    let base = novos.length ? novos : cabem;
+    // mulher pede mais corte de salão; homem, mais corte de barbearia (de vez em quando trocam)
+    const preferidos = base.filter(c => DE_SALAO.has(c.fam) === !!pf.mulher);
+    if (preferidos.length && Math.random() < (pf.mulher ? .8 : .92)) base = preferidos;
     const fam = sorteia([...new Set(base.map(c => c.fam))]);
     corte = sorteia(base.filter(c => c.fam === fam));
   }
   const barba = pf.barba ? sorteia(BARBAS) : BARBAS[0];
   const risco = !pf.mulher && Math.random() < .1;
-  return { corte, barba, risco };
+  return { corte, barba, risco, cor: sorteiaCor(pf) };
 }
 
 // comprimento desejado (em metros) de cada fio

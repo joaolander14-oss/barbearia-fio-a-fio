@@ -255,7 +255,7 @@ function sorte(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const DESENHO = {
   preta(c) {
     c.strokeStyle = '#d8a23a'; c.lineWidth = 6; for (const y of [440, 462]) { c.beginPath(); c.moveTo(0, y); c.lineTo(1024, y); c.stroke(); }
-    c.fillStyle = '#f3dfa8'; c.textAlign = 'center'; c.font = 'bold 54px Georgia, serif'; c.fillText('FIO A FIO', 512, 300); c.font = '26px Georgia, serif'; c.fillText('· BARBEARIA ·', 512, 342);
+    c.fillStyle = '#f3dfa8'; c.textAlign = 'center'; c.font = 'bold 54px Georgia, serif'; c.fillText('FIO A FIO', 512, 300); c.font = '26px Georgia, serif'; c.fillText('·  SALÃO  ·', 512, 342);
   },
   listras(c) { c.save(); for (let x = -600; x < 1100; x += 96) { for (const [d, cor] of [[0, '#b3342c'], [40, '#21467e']]) { c.fillStyle = cor; c.beginPath(); c.moveTo(x + d, 0); c.lineTo(x + d + 26, 0); c.lineTo(x + d + 538, 512); c.lineTo(x + d + 512, 512); c.fill(); } } c.restore(); },
   xadrez(c) { for (let x = 0; x < 1024; x += 64) { c.fillStyle = 'rgba(10,8,8,.45)'; c.fillRect(x, 0, 32, 512); c.fillStyle = '#e8d7a0'; c.fillRect(x + 46, 0, 3, 512); } for (let y = 0; y < 512; y += 64) { c.fillStyle = 'rgba(10,8,8,.45)'; c.fillRect(0, y, 1024, 32); c.fillStyle = '#e8d7a0'; c.fillRect(0, y + 46, 1024, 3); } },

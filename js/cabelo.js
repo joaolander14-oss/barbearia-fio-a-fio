@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { raio as raioPele } from './rosto.js';
 
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const R = 0.13;          // raio da cabeça (m)
 export const P = 8;             // pontos por fio preso
 const PF = 5;                   // pontos por pedaço solto
@@ -141,7 +142,7 @@ export class Cabelo {
     this.raiz = new Float32Array(N * 3); this.nor = new Float32Array(N * 3);
     this.groom = new Float32Array(N * 3); this.lift = new Float32Array(N);
     this.len = new Float32Array(N); this.orig = new Float32Array(N);
-    this.grupo = new Uint8Array(N); this.base = new Float32Array(N * 3); this.tinta = new Float32Array(N * 3);
+    this.grupo = new Uint8Array(N); this.base = new Float32Array(N * 3); this.tinta = new Float32Array(N * 3); this.tintaP = new Float32Array(N * 3);
     this.larg = new Float32Array(N); this.fase = new Float32Array(N); this.onda = new Float32Array(N);
     this.molhado = new Float32Array(N); this.gel = new Uint8Array(N);
     this.freq = new Float32Array(N); this.gravidade = new Float32Array(N); this.preso = new Uint8Array(N);
@@ -154,7 +155,7 @@ export class Cabelo {
       const i3 = i * 3;
       for (let k = 0; k < 3; k++) {
         this.nor[i3 + k] = s.n[k]; this.raiz[i3 + k] = s.n[k] * (R * raioPele(s.n[0], s.n[1], s.n[2], tab) - 0.0004);
-        this.groom[i3 + k] = s.groom[k]; this.base[i3 + k] = this.tinta[i3 + k] = s.cor[k];
+        this.groom[i3 + k] = s.groom[k]; this.base[i3 + k] = this.tinta[i3 + k] = this.tintaP[i3 + k] = s.cor[k];
       }
       this.len[i] = this.orig[i] = s.len; this.lift[i] = s.lift; this.gel[i] = s.gel || 0; this.grupo[i] = s.grupo;
       this.larg[i] = s.larg; this.fase[i] = Math.random() * 6.28; this.onda[i] = s.onda || 0;
@@ -228,9 +229,12 @@ export class Cabelo {
   pinta(i) {
     const e = 1 - 0.42 * this.molhado[i];
     const cor = this.guia || this.tinta;
+    const ponta = this.guia || this.tintaP, parte = this.len[i] / (this.orig[i] || 1);
     for (let j = 0; j < P * 2; j++) {
       const u = (i * P * 2 + j) * 3;
-      this.f.cor[u] = cor[i * 3] * e; this.f.cor[u + 1] = cor[i * 3 + 1] * e; this.f.cor[u + 2] = cor[i * 3 + 2] * e;
+      // a cor da ponta começa no meio do comprimento original: cortar a ponta leva a cor junto
+      let k = clamp(((j >> 1) / (P - 1) * parte - .35) / .35, 0, 1); k = k * k * (3 - 2 * k);
+      for (let c = 0; c < 3; c++) this.f.cor[u + c] = (cor[i * 3 + c] + (ponta[i * 3 + c] - cor[i * 3 + c]) * k) * e;
     }
     this.sujoCor = true;
   }
@@ -256,12 +260,12 @@ export class Cabelo {
     if (novo < MIN) novo = 0;
     if (soltos) {
       this.amostra(i, novo, L, PF, tmpF);
-      soltos.solta(tmpF, matriz, this.tinta, i * 3, this.larg[i], vel, 1 - 0.42 * this.molhado[i]);
+      soltos.solta(tmpF, matriz, (novo + L) / 2 > this.orig[i] * .55 ? this.tintaP : this.tinta, i * 3, this.larg[i], vel, 1 - 0.42 * this.molhado[i]);
     }
     if (novo) { this.amostra(i, 0, novo, P, tmpP); this.len[i] = novo; this.cur.set(tmpP, i * P * 3); }
     else this.len[i] = 0;
     this.prev.set(this.cur.subarray(i * P * 3, (i + 1) * P * 3), i * P * 3);
-    this.forma(i); this.acorda(i); this.desenha(i);
+    this.forma(i); this.acorda(i); this.desenha(i); this.pinta(i);
     return true;
   }
   crescer(i, quanto) {
