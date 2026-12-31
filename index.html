@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barbearia Fio a Fio</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { overflow: hidden; background: #1a120d; color: #f6e8cd; font: 15px 'Segoe UI', sans-serif; user-select: none; }
+  canvas { display: block; touch-action: none; }
+  kbd { background: #f6e8cd; color: #2a1a10; border-radius: 4px; padding: 0 5px; font: bold 12px 'Segoe UI'; }
+  .painel { position: fixed; background: rgba(28, 18, 11, .86); border: 1px solid #7d5a34; border-radius: 10px; padding: 8px 12px; }
+  #caixa { top: 10px; left: 10px; font: bold 22px Georgia, serif; }
+  #caixa small { font: 13px 'Segoe UI'; opacity: .8; }
+  #pedido:empty { display: none; }
+  #retrato { display: none; position: fixed; top: 10px; right: 10px; width: 216px; }
+  .moldura { border: 9px solid #8a5a2c; border-radius: 4px; box-shadow: 0 0 0 2px #3a220f, 0 6px 16px #0008; line-height: 0; }
+  .moldura canvas { width: 100%; height: auto; }
+  .moldura canvas { cursor: grab; touch-action: none; }
+  #vistas { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; margin-top: 4px; }
+  #vistas button { font-size: 11px; padding: 2px 7px; }
+  #retrato.grande { width: min(520px, calc((100vh - 230px) * 0.9)); z-index: 3; }
+  .cartao.nao { opacity: .5; }
+  .cartao em { font-size: 11px; color: #a3282c; }
+  #pedido i { font-size: 12px; opacity: .85; }
+  #pedido { position: static; margin-top: 6px; text-align: center; font-size: 14px; }
+  #pedido span { font: bold 18px Georgia, serif; color: #ffd27a; }
+  #pedido small { display: block; opacity: .8; }
+  #pedido em { font-style: normal; font-weight: bold; }
+  #balao { display: none; position: fixed; top: 14px; left: 50%; transform: translateX(-50%); max-width: min(480px, calc(100vw - 500px)); min-width: 240px; background: #fff7e6; color: #2a1a10; padding: 8px 18px 10px; border-radius: 14px; text-align: center; font-size: 17px; pointer-events: none; }
+  #balao small { display: block; font-size: 11px; opacity: .6; }
+  #balao.bravo { background: #b3261e; color: #fff; }
+  #escolhas { display: none; position: fixed; right: 16px; bottom: 110px; flex-direction: column; gap: 6px; }
+  #escolhas button { text-align: left; background: #fff7e6; color: #2a1a10; font-weight: bold; }
+  button { font: inherit; cursor: pointer; border: 1px solid #c99b5b; background: #6b3f1f; color: #fff2d8; border-radius: 7px; padding: 6px 12px; }
+  button:hover { filter: brightness(1.15); }
+  #naMao { display: none; bottom: 36px; left: 50%; transform: translateX(-50%); gap: 8px; align-items: center; white-space: nowrap; font-size: 13px; }
+  #naMao b { color: #ffd27a; }
+  #tintas { display: none; position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); gap: 4px; }
+  #tintas button { width: 30px; height: 30px; border: 2px solid #3a2615; }
+  #tintas button.on { border-color: #fff; transform: scale(1.2); }
+  #progresso { display: none; position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); width: 240px; height: 10px; background: #0008; border: 1px solid #f6e8cd; border-radius: 6px; overflow: hidden; }
+  #progresso i { display: block; height: 100%; background: #ffd27a; }
+  #teclas { position: fixed; bottom: 8px; left: 8px; right: 8px; text-align: center; font-size: 13px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #dica, #aviso { position: fixed; left: 0; right: 0; text-align: center; font-size: 17px; font-weight: bold; text-shadow: 0 1px 4px #000, 0 0 10px #000; pointer-events: none; }
+  #dica { bottom: 110px; } #aviso { top: 110px; color: #ffd27a; }
+  #resultado { display: none; position: fixed; right: 16px; top: 0; bottom: 0; align-items: center; pointer-events: none; }
+  #resultado > div { position: static; pointer-events: auto; width: 340px; padding: 18px; }
+  #resultado h2 { font: bold 34px Georgia, serif; color: #ffd27a; }
+  #resultado .fala { font-style: italic; margin: 6px 0 10px; }
+  #resultado table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+  #resultado td:first-child::first-letter { text-transform: uppercase; }
+  #resultado td { padding: 3px 0; border-bottom: 1px solid #5a4028; }
+  #resultado td:last-child { text-align: right; }
+  .menos { color: #ff9a8a; text-transform: none; }
+  .total td { font-weight: bold; font-size: 18px; }
+  #caderno { display: none; position: fixed; inset: 0; background: #000a; align-items: center; justify-content: center; z-index: 5; }
+  .folha { width: min(1040px, 96vw); height: 92vh; display: flex; flex-direction: column; gap: 8px; background: #efe4c8; color: #2a1a10; border: 10px solid #6b1f1f; border-radius: 10px; padding: 14px; }
+  .folha header { display: flex; gap: 14px; align-items: center; }
+  .folha h2 { font: bold 26px Georgia, serif; margin-right: auto; }
+  #abas { display: flex; flex-wrap: wrap; gap: 4px; }
+  #abas button.on { background: #e0a94a; color: #2a1a10; }
+  #cartoes { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); grid-auto-rows: max-content; gap: 8px; }
+  .cartao { display: flex; flex-direction: column; gap: 2px; text-align: center; background: #fffaf0; color: #2a1a10; padding: 6px; }
+  .cartao img { width: 100%; aspect-ratio: 200 / 220; background: #b9834f; border-radius: 4px; }
+  .cartao small { font-size: 11px; opacity: .75; }
+  .cartao i { font-size: 12px; font-style: normal; font-weight: bold; }
+  @media (max-width: 1000px) {
+    #retrato:not(.grande) { width: 160px; } #pedido { font-size: 12px; } #pedido span { font-size: 15px; }
+    #balao { left: 10px; right: 186px; top: 64px; transform: none; max-width: none; min-width: 0; font-size: 14px; }
+    #naMao span { display: none; } #naMao { bottom: 50px; } #tintas, #progresso { bottom: 96px; } #dica { bottom: 130px; }
+  }
+  #capas { display: none; position: fixed; inset: 0; background: #000a; align-items: center; justify-content: center; z-index: 5; }
+  #capas .folha { width: min(860px, 96vw); height: auto; max-height: 92vh; overflow-y: auto; }
+  #listaCapas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  #listaCapas img { width: 100%; aspect-ratio: 2; object-fit: cover; border-radius: 4px; }
+  #listaGolas { display: flex; flex-wrap: wrap; gap: 8px; }
+  #listaCapas .on, #listaGolas .on { outline: 3px solid #c9353b; }
+  #titulo { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(15, 9, 5, .72); }
+  #titulo > div { position: static; max-width: 520px; text-align: center; padding: 28px; }
+  #titulo h1 { font: bold 44px Georgia, serif; color: #ffd27a; margin-bottom: 8px; }
+  #titulo p { margin: 8px 0; line-height: 1.5; }
+  #titulo button { font-size: 20px; padding: 10px 34px; margin-top: 10px; }
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+</head>
+<body>
+<div id="palco"></div>
+<div id="caixa" class="painel"></div>
+<div id="retrato">
+  <div class="moldura"><canvas></canvas></div>
+  <div id="vistas"><button data-v="frente">Frente</button><button data-v="lado">Lado</button><button data-v="outro">Outro</button><button data-v="tras">Trás</button><button data-v="cima">Cima</button><button id="btAmplia">Ampliar (R)</button></div>
+  <div id="pedido" class="painel"></div>
+</div>
+<div id="balao"></div>
+<div id="escolhas"></div>
+<div id="naMao" class="painel"></div>
+<div id="tintas"></div>
+<div id="progresso"><i></i></div>
+<div id="dica"></div>
+<div id="aviso"></div>
+<div id="teclas"></div>
+<div id="resultado"><div class="painel"><div class="corpo"></div><button id="btVolta">Retocar</button> <button id="btProximo"></button> <button id="btNao">Só à vista</button></div></div>
+<div id="capas"><div class="folha">
+  <header><h2>Capas e golas</h2><button id="btFechaCapas">Fechar (E)</button></header>
+  <p>A capa segura o cabelo longe da roupa; a gola fecha o pescoço. Vestir a capa preferida do cliente rende gorjeta.</p>
+  <div id="listaCapas"></div>
+  <h3>Proteção do pescoço</h3>
+  <div id="listaGolas"></div>
+</div></div>
+<div id="caderno"><div class="folha">
+  <header><h2>Caderno de cortes</h2><span id="contagem"></span><button id="btFecha">Fechar (C)</button></header>
+  <p>Clique num corte para treinar: vale para o cliente na cadeira (se você ainda não cortou) ou para o próximo.</p>
+  <div id="abas"></div>
+  <div id="cartoes"></div>
+</div></div>
+<div id="titulo"><div class="painel">
+  <h1>Barbearia Fio a Fio</h1>
+  <p>Cada fio é um fio: corte, veja cair e varra depois.</p>
+  <p>Chame o cliente no banco (<kbd>E</kbd>). Na bancada (<kbd>E</kbd>) pegue a maquininha, os pentes e o resto. Deixe igual ao retrato e <b>segure espaço</b> para finalizar.</p>
+  <p><kbd>C</kbd> abre o caderno com os mais de 200 cortes.</p>
+  <button id="btJogar">Abrir a barbearia</button>
+</div></div>
+<script type="module" src="./js/jogo.js"></script>
+</body>
+</html>
