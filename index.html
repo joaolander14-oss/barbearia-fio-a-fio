@@ -44,6 +44,11 @@
   button:hover { filter: brightness(1.15); }
   #naMao { display: none; bottom: 36px; left: 50%; transform: translateX(-50%); gap: 8px; align-items: center; white-space: nowrap; font-size: 13px; }
   #naMao b { color: #ffd27a; }
+  #naMao small { opacity: .6; }
+  #naMao button, #guardar button { font: inherit; font-size: 12px; padding: 3px 9px; border: 1px solid #f6e8cd66; border-radius: 6px; background: #f6e8cd22; color: #f6e8cd; cursor: pointer; pointer-events: auto; }
+  #guardar { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; background: #0007; z-index: 6; }
+  #guardar .painel { position: static; display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; text-align: center; }
+  #guardar button { font-size: 15px; padding: 8px 14px; }
   #tintas { display: none; position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); gap: 4px; }
   #tintas button { width: 30px; height: 30px; border: 2px solid #3a2615; }
   #tintas { flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(94vw, 390px); }
@@ -118,7 +123,8 @@
 <div id="naMao" class="painel"></div>
 <div id="tintas"></div>
 <div id="tipos"></div>
-<div id="dedos"><button class="liga">✌ Entre os dedos (F)</button><button data-d="-10">−10</button><button data-d="-1">−1</button><b></b><button data-d="1">+1</button><button data-d="10">+10</button></div>
+<div id="dedos"><button class="liga">✌ Entre os dedos (F)</button><button class="medidor">📏 Medidor (B)</button><button data-d="-10">−10</button><button data-d="-1">−1</button><b></b><button data-d="1">+1</button><button data-d="10">+10</button></div>
+<div id="guardar"><div class="painel"><b></b><button data-mao="dir"></button><button data-mao="esq"></button><button data-mao="">Cancelar (E)</button></div></div>
 <div id="progresso"><i></i></div>
 <div id="dica"></div>
 <div id="aviso"></div>
