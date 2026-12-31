@@ -39,7 +39,7 @@ function etiqueta(texto, fundo, tinta, w, h) {
 }
 
 // ---------- pentes da maquininha ----------
-const COR_PENTE = ['#17171b', '#8a8f98', '#c9353b', '#e2719a', '#2f6fc9', '#2f9e5a', '#d9a21f', '#18a3a8', '#7b3fa8', '#7a4a2a', '#d8661f', '#23367a', '#8fbf2f', '#e8e4da', '#3a3d45'];
+export const COR_PENTE = ['#17171b', '#8a8f98', '#c9353b', '#e2719a', '#2f6fc9', '#2f9e5a', '#d9a21f', '#18a3a8', '#7b3fa8', '#7a4a2a', '#d8661f', '#23367a', '#8fbf2f', '#e8e4da', '#3a3d45'];
 export function penteGuia(i, { num, mm, orelha }) {
   const g = new THREE.Group();
   if (!i) { // só a lâmina
@@ -64,6 +64,19 @@ export function penteGuia(i, { num, mm, orelha }) {
   peca(deitada([[-.007, .021], [.007, .021], [.0055, .033], [-.0055, .033]], .0022, .0006), cor, 0, .005, 0, g);
   for (let k = 0; k < 3; k++) peca(new THREE.BoxGeometry(.009, .0008, .0012), cor, 0, .0068, .025 + k * .0028, g);
   const n = etiqueta(num, '#f4efe0', '#1c120c', .0095, .0095); n.rotation.x = -Math.PI / 2; n.position.set(0, .0064, .0175); g.add(n);
+  return g;
+}
+
+// ---------- pente que encaixa na tesoura de desbaste ----------
+export function penteTesoura(i, { num, mm }) {
+  const g = new THREE.Group();
+  if (!i) return g;
+  const cor = mat(COR_PENTE[i], { roughness: .32 }), h = .006 + mm * .00045;
+  peca(new THREE.BoxGeometry(.012, .005, .082), cor, 0, .004, -.044, g);
+  for (let k = 0; k < 15; k++) peca(new THREE.BoxGeometry(.009, .002, .0022), cor, .0095, .003, -.008 - k * .0052, g);
+  for (let k = 0; k < 15; k++) peca(new THREE.BoxGeometry(.0022, h, .0022), cor, 0, -.006 - h / 2, -.008 - k * .0052, g);
+  peca(new THREE.BoxGeometry(.014, .002, .014), cor, 0, -.003, -.004, g);
+  const n = etiqueta(num, '#f4efe0', '#1c120c', .01, .01); n.rotation.x = -Math.PI / 2; n.position.set(0, -.0015, -.004); g.add(n);
   return g;
 }
 

@@ -1,6 +1,6 @@
 // O salão: paredes, espelho, cadeira, bancada com gavetas, banco de espera e os objetos das ferramentas.
 import * as THREE from 'three';
-import { penteGuia, penteDeMao, tesoura, navalha, itemExtra } from './itens.js';
+import { penteGuia, penteTesoura, penteDeMao, tesoura, navalha, itemExtra } from './itens.js';
 
 const mat = (cor, o = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: .75, ...o });
 function peca(geo, m, x, y, z, pai) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); geo.computeBoundingSphere(); o.castShadow = geo.boundingSphere.radius > .035; o.receiveShadow = true; pai.add(o); return o; }
@@ -142,6 +142,9 @@ export const PENTES = [
 ];
 
 export const modeloPente = i => penteGuia(i, PENTES[i]);
+// a tesoura de desbaste tem a própria fileira, com dois pentes mais compridos
+export const PENTES_DESBASTE = [{ num: '0', nome: 'sem pente', mm: 0 }, ...PENTES.slice(1, 13), P_('14', 45), P_('16', 50)];
+export const modeloPenteTesoura = i => penteTesoura(i, PENTES_DESBASTE[i]);
 
 // o que fica em cima do pano: [id, nome, x, z, ajuste]
 const EM_CIMA = [
@@ -255,22 +258,13 @@ export function montarSalao(cena) {
     alvo.position.y = .045; it.add(alvo); alvo.userData = dados;
     bancada.push({ ...dados, grupo: it, modelo, rotulo: r, alvo });
   };
-  PENTES.forEach((p, i) => {
-    const fundo = i < 8, x = -.875 + (fundo ? i : i - 8 + .5) * .072, z = fundo ? -1.272 : -1.152;
-    poeItem({ pente: i }, p.nome, x, z, modeloPente(i), .07, .07);
-    const tag = new THREE.Mesh(new THREE.PlaneGeometry(.03, .03), new THREE.MeshBasicMaterial({ map: textura(128, 128, (c, w, h) => {
-      c.fillStyle = '#f4efe0'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a1a10'; c.font = 'bold 96px Georgia, serif';
-      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.num, w / 2, h / 2 + 4);
-    }) }));
-    tag.rotation.x = -Math.PI / 2; tag.position.set(x, T + .006, z + .052); tag.userData = { pente: i }; g.add(tag);
-  });
   for (const [id, nome, x, z, ajusta] of EM_CIMA) {
     let m;
     if (id === 'caderno') {
       m = new THREE.Group();
       caixa(.2, .035, .15, mat('#6b1f1f'), 0, .018, 0, m); caixa(.19, .026, .145, mat('#efe6cf'), .008, .018, 0, m);
       caixa(.2, .006, .15, mat('#6b1f1f'), 0, .037, 0, m);
-      const p = placa(['CADERNO', '232 CORTES'], .15, .09, '#d9a94a', '#3a1208'); p.rotation.x = -Math.PI / 2; p.position.y = .041; m.add(p);
+      const p = placa(['CADERNO', '511 CORTES'], .15, .09, '#d9a94a', '#3a1208'); p.rotation.x = -Math.PI / 2; p.position.y = .041; m.add(p);
     } else m = modeloFerramenta(id);
     ajusta(m);
     poeItem({ item: id }, nome, x, z, m, id === 'caderno' ? .2 : id === 'pente' ? .2 : .11, id === 'spray' || id === 'alcool' ? .09 : .17);
@@ -307,6 +301,35 @@ export function montarSalao(cena) {
     frente.userData = puxa.userData = p.userData = { gaveta: i };
     return { grupo: gv, puxadores: [frente, puxa, p], itens, z0: -1.3, aberta: false };
   });
+
+  // fileira de baixo: uma gaveta de pentes da maquininha e outra do desbaste
+  for (const [titulo, chave, lista, faz, x] of [['PENTES DA MÁQUINA', 'pente', PENTES, modeloPente, -.37], ['PENTES DO DESBASTE', 'penteD', PENTES_DESBASTE, modeloPenteTesoura, .37]]) {
+    const i = gavetas.length, gv = new THREE.Group(); gv.position.set(x, .41, -1.3); g.add(gv);
+    caixa(.68, .02, .38, mm, 0, -.11, 0, gv);
+    for (const s of [-1, 1]) caixa(.015, .1, .38, mm, s * .333, -.06, 0, gv);
+    caixa(.68, .1, .015, mm, 0, -.06, -.19, gv);
+    const frente = caixa(.71, .11, .035, mm, 0, -.075, .205, gv);
+    caixa(.68, .015, .37, mat('#35503f', { roughness: .95 }), 0, -.098, 0, gv);
+    const puxa = caixa(.18, .018, .025, metal, 0, -.04, .235, gv);
+    const p = placa([titulo], .42, .06); p.position.set(0, -.092, .224); gv.add(p);
+    const itens = lista.map((def, k) => {
+      const fundo = k < 8, it = new THREE.Group(); gv.add(it);
+      it.position.set(-.287 + (fundo ? k : k - 8 + .5) * .082, -.075, fundo ? -.085 : .075);
+      const m = faz(k); it.add(m);
+      if (chave === 'penteD') { if (k) { m.rotation.z = Math.PI / 2; m.position.set(-.01, .006, .045); } else m.add(peca(new THREE.BoxGeometry(.03, .004, .06), metal, 0, .004, 0, m)); }
+      else m.scale.setScalar(.95);
+      const alvo = new THREE.Mesh(new THREE.BoxGeometry(.075, .07, .12), new THREE.MeshBasicMaterial({ visible: false })); alvo.position.y = .02; it.add(alvo);
+      alvo.userData = { [chave]: k, gaveta: i };
+      const tag = new THREE.Mesh(new THREE.PlaneGeometry(.03, .03), new THREE.MeshBasicMaterial({ map: textura(128, 128, (c, w, h) => {
+        c.fillStyle = '#f4efe0'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a1a10'; c.font = 'bold 84px Georgia, serif';
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(def.num, w / 2, h / 2 + 4);
+      }) }));
+      tag.rotation.x = -Math.PI / 2; tag.position.set(0, .0, .065); it.add(tag);
+      return { [chave]: k, nome: def.nome, grupo: it, modelo: m, rotulo: new THREE.Group(), alvo };
+    });
+    frente.userData = puxa.userData = p.userData = { gaveta: i };
+    gavetas.push({ nome: titulo, grupo: gv, puxadores: [frente, puxa, p], itens, z0: -1.3, aberta: false });
+  }
 
   // enfeites nas pontas e toalha na prateleira
   const vidro = c => mat(c, { transparent: true, opacity: .7, roughness: .1 });
