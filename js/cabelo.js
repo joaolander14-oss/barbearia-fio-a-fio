@@ -79,8 +79,10 @@ function escreve(f, i, p, src, o, largura) {
 
 // ---------- capa e tronco: superfícies de revolução [raio, altura], relativas ao centro da cabeça ----------
 // a mesma forma desenha o pano e segura os fios, então eles escorregam por cima em vez de atravessar
-export const PERFIL_CAPA = [[.084, -.128], [.102, -.15], [.16, -.168], [.245, -.205], [.29, -.31], [.312, -.46], [.33, -.55], [.355, -.67]];
-export const PERFIL_TRONCO = [[.082, -.158], [.092, -.168], [.112, -.178], [.155, -.2], [.19, -.245], [.188, -.3], [.165, -.42], [.148, -.55], [.15, -.665]];
+// a mesma lista de pontos vira o desenho e a colisão (curva suave já calculada aqui)
+const curva = pts => new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y)).reverse()).getPoints(24).map(v => [v.x, v.y]).reverse();
+export const PERFIL_CAPA = curva([[.084, -.128], [.102, -.15], [.16, -.168], [.245, -.205], [.29, -.31], [.312, -.46], [.33, -.55], [.355, -.67]]);
+export const PERFIL_TRONCO = curva([[.082, -.158], [.092, -.168], [.112, -.178], [.155, -.2], [.19, -.245], [.188, -.3], [.165, -.42], [.148, -.55], [.15, -.665]]);
 const suave = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const golaZ = y => -.014 * suave(-.27, -.175, y);                 // a gola acompanha o pescoço, um pouco para trás
 export const achatado = y => .64 + .36 * suave(-.27, -.175, y);           // o tronco é mais fino que largo
@@ -95,14 +97,14 @@ export function dentroDoPano(x, y, z, capa, folga) {
   const cz = golaZ(y), ez = capa ? 1 : achatado(y), zz = (z - cz) / ez;
   const h = Math.hypot(x, zz);
   if (h > .38) return false;
-  const F = capa ? prega(Math.atan2(-x, -zz), y) : 1, hn = h / F;
+  const F = capa ? prega(Math.atan2(-x, -zz), y) : 1 + .03 * suave(-.26, -.4, y), hn = h / F;
   let i = 1;
   while (i < P_.length - 1 && y < P_[i][1]) i++;
   const [r0, y0] = P_[i - 1], [r1, y1] = P_[i], rs = r0 + (r1 - r0) * Math.max(0, Math.min(1, (y - y0) / (y1 - y0)));
   if (hn >= rs + folga) return false;
   // ponto mais próximo do perfil (empurrado para fora pela folga): é isso que faz escorregar
   let melhor = 1e9, bh = rs + folga, by = y;
-  for (let k = 1; k < P_.length; k++) {
+  for (let k = Math.max(1, i - 5); k < Math.min(P_.length, i + 6); k++) {
     const ax = P_[k - 1][0] + folga, ay = P_[k - 1][1] + folga * .5, ex = P_[k][0] + folga - ax, ey = P_[k][1] + folga * .5 - ay;
     const t = Math.max(0, Math.min(1, ((hn - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey)));
     const px = ax + ex * t, py = ay + ey * t, d = (hn - px) ** 2 + (y - py) ** 2;
@@ -118,7 +120,7 @@ function empurra(a, o, folga, tab, capa) {
   let x = a[o], y = a[o + 1], z = a[o + 2];
   const d = Math.sqrt(x * x + y * y + z * z), m = d < R * 1.3 ? R * raioPele(x / (d || 1), y / (d || 1), z / (d || 1), tab) + folga : 0;
   if (d < m) { const s = m / (d || 1e-6); x *= s; y *= s; z *= s; }
-  if (y < -.12 && dentroDoPano(x, y, z, capa, folga + .002)) { x = fora[0]; y = fora[1]; z = fora[2]; }
+  if (y < -.12 && dentroDoPano(x, y, z, capa, folga + .0035)) { x = fora[0]; y = fora[1]; z = fora[2]; }
   a[o] = x; a[o + 1] = y; a[o + 2] = z;
 }
 // o meio de cada pedaço também não pode furar o pano
@@ -126,7 +128,7 @@ function empurraMeio(a, q, capa) {
   const b = q - 3, y = (a[q + 1] + a[b + 1]) / 2;
   if (y > -.12) return;
   const x = (a[q] + a[b]) / 2, z = (a[q + 2] + a[b + 2]) / 2;
-  if (!dentroDoPano(x, y, z, capa, .002)) return;
+  if (!dentroDoPano(x, y, z, capa, .004)) return;
   a[q] += (fora[0] - x) * 1.6; a[q + 1] += (fora[1] - y) * 1.6; a[q + 2] += (fora[2] - z) * 1.6;
 }
 
@@ -147,7 +149,7 @@ export class Cabelo {
     this.ativo = new Uint8Array(N); this.lista = [];
     this.f = fita(N, P);
     this.mesh = new THREE.Mesh(this.f.g, materialFio());
-    this.mesh.frustumCulled = false;
+    this.f.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), .65);   // fora da tela, não desenha
     fios.forEach((s, i) => {
       const i3 = i * 3;
       for (let k = 0; k < 3; k++) {
@@ -189,6 +191,7 @@ export class Cabelo {
       a[q] = a[b] + sx / m * seg; a[q + 1] = a[b + 1] + sy / m * seg; a[q + 2] = a[b + 2] + sz / m * seg;
       const livreX = a[q], livreY = a[q + 1], livreZ = a[q + 2];
       empurra(a, q, 0.0015 + 0.004 * (j / P) * Math.min(1, L / 0.03), this.tab, this.capa);
+      empurraMeio(a, q, this.capa);
       // cabelo comprido não cai na frente do rosto: abre para os lados
       if (this.grupo[i] === GRUPO.CABELO && L > 0.07 && !gel && a[q + 2] > 0.045 && a[q + 1] < 0.05 && a[q + 1] > -0.2 && Math.abs(a[q]) < 0.092)
         a[q] = (this.raiz[i3] < 0 ? -1 : 1) * (0.092 + 0.012 * Math.sin(this.fase[i]));
@@ -369,9 +372,9 @@ export class Soltos {
         if (col) {
           const dx = c[q] - col.x, dy = c[q + 1] - col.y, dz = c[q + 2] - col.z, d = Math.hypot(dx, dy, dz);
           if (d < R + 0.002) { const s = (R + 0.002) / (d || 1e-6); c[q] = col.x + dx * s; c[q + 1] = col.y + dy * s; c[q + 2] = col.z + dz * s; toca = 1; }
-          else if (c[q + 1] < 0.695 && c[q + 1] > 0.63 && Math.abs(dx) < 0.17 && dz < 0 && dz > -0.34) { c[q + 1] = 0.695; toca = 2; }
+          else if (!col.capa && c[q + 1] < 0.695 && c[q + 1] > 0.63 && Math.abs(dx) < 0.17 && dz < 0 && dz > -0.34) { c[q + 1] = 0.695; toca = 2; }
           // o cliente está virado para o espelho: x e z do mundo são o contrário dos da cabeça
-          else if (dy < -.12 && dentroDoPano(-dx, dy, -dz, col.capa, .003)) { c[q] = col.x - fora[0]; c[q + 1] = col.y + fora[1]; c[q + 2] = col.z - fora[2]; toca = 2; }
+          else if (dy < -.12 && dentroDoPano(-dx, dy, -dz, col.capa, .004)) { c[q] = col.x - fora[0]; c[q + 1] = col.y + fora[1]; c[q + 2] = col.z - fora[2]; toca = 2; }
         }
         if (c[q + 1] < 0.003) { c[q + 1] = 0.003; toca = 3; }
         if (toca) {
@@ -380,6 +383,15 @@ export class Soltos {
           p[q] += (c[q] - p[q]) * at; p[q + 1] += (c[q + 1] - p[q + 1]) * at; p[q + 2] += (c[q + 2] - p[q + 2]) * at;
         }
         mov = Math.max(mov, Math.abs(c[q] - p[q]) + Math.abs(c[q + 1] - p[q + 1]) + Math.abs(c[q + 2] - p[q + 2]));
+      }
+      // o meio de cada pedaço também não atravessa o pano
+      if (col && c[o + 1] < col.y - .11) for (let k = 1; k < PF; k++) for (const t of [.33, .67]) {
+        const q = o + k * 3, b = q - 3;
+        const x = c[b] + (c[q] - c[b]) * t - col.x, y = c[b + 1] + (c[q + 1] - c[b + 1]) * t - col.y, z = c[b + 2] + (c[q + 2] - c[b + 2]) * t - col.z;
+        if (y > -.12 || !dentroDoPano(-x, y, -z, col.capa, .004)) continue;
+        const mx = -fora[0] - x, my = fora[1] - y, mz = -fora[2] - z;
+        for (const e of [b, q]) { c[e] += mx; c[e + 1] += my; c[e + 2] += mz; p[e] += mx * .9; p[e + 1] += my * .9; p[e + 2] += mz * .9; }
+        onde = 2;
       }
       this.onde[i] = onde;
       escreve(this.f, i, PF, c, o, this.larg[i]); this.sujo = true;
@@ -428,6 +440,8 @@ export class Soltos {
     }
     return n;
   }
+  // a forma mudou (vestiu a capa): o que estava pousado na roupa volta a cair
+  acordaRoupa() { for (let i = 0; i < this.max; i++) if (this.estado[i] === 2 && this.onde[i] !== 3) { this.estado[i] = 1; this.calmo[i] = 0; this.vivos.add(i); } }
   varrer(pt, raio) {
     let n = 0;
     for (let i = 0; i < this.max; i++) {

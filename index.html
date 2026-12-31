@@ -28,6 +28,13 @@
   #pedido span { font: bold 18px Georgia, serif; color: #ffd27a; }
   #pedido small { display: block; opacity: .8; }
   #pedido em { font-style: normal; font-weight: bold; }
+  #raiva { display: none; position: fixed; left: 10px; top: 62px; width: 220px; padding: 8px 10px; background: #1b100ad9; border: 1px solid #c99b5b; border-radius: 9px; font-size: 13px; pointer-events: none; }
+  #raiva span { float: right; opacity: .8; font-size: 12px; }
+  #raiva div { position: static; height: 12px; margin-top: 5px; background: #0009; border-radius: 6px; overflow: hidden; }
+  #raiva i { display: block; height: 100%; width: 0; }
+  #espera { display: none; position: fixed; left: 10px; top: 70px; width: 250px; padding: 10px; background: #1b100ae6; border: 1px solid #c99b5b; border-radius: 10px; }
+  #espera button { display: block; width: 100%; margin-top: 6px; text-align: left; font-weight: bold; }
+  #espera small { display: block; font-weight: normal; font-size: 11px; opacity: .8; }
   #balao { display: none; position: fixed; top: 14px; left: 50%; transform: translateX(-50%); max-width: min(480px, calc(100vw - 500px)); min-width: 240px; background: #fff7e6; color: #2a1a10; padding: 8px 18px 10px; border-radius: 14px; text-align: center; font-size: 17px; pointer-events: none; }
   #balao small { display: block; font-size: 11px; opacity: .6; }
   #balao.bravo { background: #b3261e; color: #fff; }
@@ -93,6 +100,8 @@
   <div id="vistas"><button data-v="frente">Frente</button><button data-v="lado">Lado</button><button data-v="outro">Outro</button><button data-v="tras">Trás</button><button data-v="cima">Cima</button><button id="btAmplia">Ampliar (R)</button></div>
   <div id="pedido" class="painel"></div>
 </div>
+<div id="raiva">Irritação: <b></b><span></span><div><i></i></div></div>
+<div id="espera"></div>
 <div id="balao"></div>
 <div id="escolhas"></div>
 <div id="naMao" class="painel"></div>
@@ -119,6 +128,7 @@
   <h1>Barbearia Fio a Fio</h1>
   <p>Cada fio é um fio: corte, veja cair e varra depois.</p>
   <p>Chame o cliente no banco (<kbd>E</kbd>). Na bancada (<kbd>E</kbd>) pegue a maquininha, os pentes e o resto. Deixe igual ao retrato e <b>segure espaço</b> para finalizar.</p>
+  <p>Escolha quem vem do banco, e cuidado: olho, nariz e orelha irritam. Os clientes falam em voz alta (<kbd>V</kbd>).</p>
   <p><kbd>C</kbd> abre o caderno com os mais de 200 cortes.</p>
   <button id="btJogar">Abrir a barbearia</button>
 </div></div>

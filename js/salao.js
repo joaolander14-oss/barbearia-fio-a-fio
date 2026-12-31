@@ -176,7 +176,7 @@ export const GAVETAS = [
 export const POS = {
   cadeira: new THREE.Vector3(0, 0, 0),
   porta: new THREE.Vector3(1.3, 0, 3.1),
-  banco: [new THREE.Vector3(2.4, 0, .1), new THREE.Vector3(2.4, 0, .85), new THREE.Vector3(2.4, 0, 1.6)],
+  banco: [-.06, .55, 1.16, 1.77].map(z => new THREE.Vector3(2.4, 0, z)),
   chamar: new THREE.Vector3(1.6, 0, .85),
   espelhoZ: -1.55,
 };

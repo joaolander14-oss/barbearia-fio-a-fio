@@ -9,6 +9,9 @@ import { criaRetrato } from './retrato.js';
 import { CAPAS, GOLAS, estampa, itemExtra, toalhaNoRosto } from './itens.js';
 import { naPele } from './rosto.js';
 import { CONVERSAS, PAPO, ERRO, PESSOAL, AO_USAR, NOTAS, DESPEDIDA, BANCO, PEDIDO_EXTRA } from './conversa.js';
+import { CORTANDO, ESPERA, IRRITADO, NERVOSO } from './falas.js';
+import { dizer, calar, falando, temVoz, alternaVoz } from './voz.js';
+import { regiao, quantoIrrita, nivel } from './raiva.js';
 
 const $ = s => document.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -125,7 +128,18 @@ function sentaNoBanco(c, i) {
   c.cli.grupo.position.set(POS.banco[i].x + .12, -.1, POS.banco[i].z);
   c.cli.grupo.rotation.y = -Math.PI / 2; c.cli.sentado(true); c.cli.capa.visible = false;
 }
-function enche() { while (fila.length < 2) fila.push(criaCliente()); fila.forEach(sentaNoBanco); }
+const LUGARES = POS.banco.length;
+function chegaUm() {
+  const livre = [...Array(LUGARES).keys()].find(i => !fila.some(c => c.lugar === i));
+  if (livre === undefined) return false;
+  // nomes diferentes, para dar para escolher sem confusão
+  let c = criaCliente();
+  for (let i = 0; i < 12 && [...fila.map(f => f.cli.pf.nome), atual?.cli.pf.nome].includes(c.cli.pf.nome); i++) { c.cli.descarta(); c = criaCliente(); }
+  c.lugar = livre; sentaNoBanco(c, livre); fila.push(c); fila.sort((a, b) => a.lugar - b.lugar);
+  return true;
+}
+function enche() { while (chegaUm()); }
+let tChegada = 14;
 
 let trajeto = null;
 function caminha(c, pontos, fim) {
@@ -156,19 +170,20 @@ function montaPedido(pedido) {
     (atual.cli.pf.barba ? `<small>Barba: ${pedido.barba.nome}</small>` : '') + (pedido.risco ? '<small>Risquinho na ponta de uma sobrancelha</small>' : '') + (atual.extra ? `<small><b>Extra:</b> ${PEDIDO_EXTRA[atual.extra]}</small>` : '') + `<small>Capa preferida: ${CAPAS.find(c => c.id === atual.cli.pf.gosto).nome}</small><em>R$ ${atual.preco}</em>`;
 }
 
-function chamar() {
-  if (estado !== 'livre' || !fila.length || trajeto) return;
+function chamar(n = 0) {
+  if (estado !== 'livre' || !fila[n] || trajeto) return;
   guardaVassoura();
   const treino = CORTES.find(c => c.id === jogo.treino);
-  if (treino && !possivel(fila[0].fios, treino)) { fila[0].cli.descarta(); fila[0] = criaCliente(treino); sentaNoBanco(fila[0], 0); }
-  const c = fila.shift();
+  const c = fila.splice(n, 1)[0];
+  if (treino && !possivel(c.fios, treino)) aviso(`O cabelo de ${c.cli.pf.nome} não dá para ${treino.nome}`, 4);
+  calar(); $('#balao').style.display = 'none'; tempoBalao = 0;
   estado = 'chegando';
   som.porta();
   caminha(c, [V(1.4, 0, .75), V(.7, 0, -.1), V(0, 0, -.05)], () => {
     const { cli, fios } = c;
     cli.grupo.position.set(0, 0, 0); cli.grupo.rotation.y = Math.PI; cli.sentado(true);
     cli.grupo.updateMatrixWorld(true);
-    atual = { cli, fios, presilhas: [], espuma: null, tToalha: 0, irrita: 0, estrago: 0, fala: 7, cortou: false, humor: 0, conversas: 0, alcool: false };
+    atual = { cli, fios, presilhas: [], espuma: null, tToalha: 0, irrita: 0, raiva: 0, picoRaiva: 0, calmaria: 0, reclamou: 0, estrago: 0, fala: 7, cortou: false, humor: 0, conversas: 0, alcool: false };
     soltos.colisor = { x: 0, y: 1.28, z: 0, capa: false };
     estado = 'corte'; etapa = 'cortar';
     orbita.ang = 0; orbita.el = .28; orbita.d = .68;
@@ -195,15 +210,27 @@ let tempoBalao = 0, escolhas = null;
 const ditas = [];
 function sorteiaFala(lista) {
   const novas = lista.filter(f => !ditas.includes(f)), f = sorteia(novas.length ? novas : lista);
-  ditas.push(f); if (ditas.length > 60) ditas.shift();
+  ditas.push(f); if (ditas.length > 500) ditas.shift();
   return f;
 }
+// quem: cliente que fala (se não for o da cadeira)
 function balao(html, bravo, quem) {
-  if (!quem) atual?.cli.fala(Math.min(2.6, html.replace(/<[^>]+>/g, '').length * .045));
-  const b = $('#balao');
-  b.innerHTML = `<small>${quem || atual?.cli.pf.nome || ''}</small>${html}`; b.className = bravo ? 'bravo' : ''; b.style.display = 'block';
-  tempoBalao = 4.5;
-  som.fala(!atual?.cli.pf.mulher);
+  const cli = quem || atual?.cli;
+  const limpo = html.replace(/<[^>]+>/g, '');
+  const bl = $('#balao');
+  bl.innerHTML = `<small>${cli?.pf.nome || ''}${quem ? ' · no banco' : ''}</small>${html}`; bl.className = bravo ? 'bravo' : ''; bl.style.display = 'block';
+  tempoBalao = Math.max(4.5, limpo.length * .075);
+  cli?.fala(Math.min(2.6, limpo.length * .045));
+  if (cli && dizer(limpo, cli.pf, quem ? 0 : atual?.raiva, () => { cli.fala(0); tempoBalao = Math.min(tempoBalao, 1.6); })) cli.fala(limpo.length * .09);
+  else som.fala(!cli?.pf.mulher);
+}
+let tPapo = 4, toque = null;
+// quem espera também puxa assunto
+function papoDoBanco(dt) {
+  if (!['livre', 'corte', 'bancada'].includes(estado)) return;
+  if ((tPapo -= dt) > 0 || tempoBalao > 0 || escolhas || falando() || !fila.length) return;
+  tPapo = 2.5 + Math.random() * 5;
+  balao(sorteiaFala(ESPERA), false, sorteia(fila).cli);
 }
 function pergunta(texto, ops) {
   balao(texto); tempoBalao = 30;
@@ -216,9 +243,42 @@ function responde(i) {
   if (!escolhas) return;
   const [, volta, humor] = escolhas[i];
   fechaEscolhas();
-  atual.humor += humor; atual.cli.humor(humor); balao(volta, humor < 0);
+  atual.humor += humor; atual.cli.humor(humor); mexeRaiva(humor < 0 ? 18 : humor > 0 ? -12 : 0); balao(volta, humor < 0);
 }
 function fechaEscolhas() { escolhas = null; $('#escolhas').style.display = 'none'; }
+
+// ---------- irritação ----------
+function mexeRaiva(v) {
+  if (!atual) return;
+  const antes = atual.raiva;
+  atual.raiva = clamp(atual.raiva + v, 0, 100); atual.picoRaiva = Math.max(atual.picoRaiva, atual.raiva);
+  if (antes < 50 && atual.raiva >= 50) atual.cli.humor(-1);
+  if (antes >= 30 && atual.raiva < 30) atual.cli.humor(atual.humor > 0 ? 1 : 0);
+  if (atual.raiva >= 100 && !atual.furioso) { atual.furioso = true; atual.humor -= 4; balao(sorteiaFala(NERVOSO), true); som.ruim(); }
+}
+// a ferramenta encostada num ponto da cabeça
+function irrita(local, dt) {
+  const reg = regiao(local), q = quantoIrrita(reg, ferr);
+  if (!q) return;
+  atual.calmaria = 0; atual.onde = `${reg} · ${NOMES[ferr].toLowerCase()}`;
+  mexeRaiva(q * dt);
+  const agora = performance.now();
+  if (atual.raiva > 18 && agora - atual.reclamou > 3600) {
+    atual.reclamou = agora;
+    balao(sorteiaFala(atual.raiva > 72 && Math.random() < .5 ? NERVOSO : IRRITADO[reg]), true);
+  }
+}
+function barraRaiva(dt) {
+  const el = $('#raiva'), mostra = atual && ['corte', 'bancada', 'capas'].includes(estado);
+  el.style.display = mostra ? 'block' : 'none';
+  if (!mostra) return;
+  atual.calmaria += dt;
+  if (atual.calmaria > 1.5) { mexeRaiva(-1.6 * dt); if (atual.calmaria > 4) atual.onde = ''; }
+  const r = atual.raiva;
+  el.querySelector('b').textContent = nivel(r);
+  el.querySelector('span').textContent = atual.onde || '';
+  const i = el.querySelector('i'); i.style.width = `${r}%`; i.style.background = `hsl(${Math.max(0, 110 - r * 1.3)} 80% 48%)`;
+}
 
 // ---------- mira ----------
 const raio = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -427,6 +487,7 @@ function usa(dt) {
   if (estado !== 'corte' || !usando) return;
   const hit = miraCabeca(mouse.x, mouse.y);
   const cli = atual.cli, h = cli.cabelo;
+  if (hit) irrita(hit.local, dt);
   relogioUso -= dt;
   if (ferr === 'tesoura' || ferr === 'desbaste') {
     if (relogioUso <= 0) { relogioUso = .11; som.tesoura(); tesourada(mouse.x, mouse.y, hit, ferr === 'desbaste' ? .3 : 1); }
@@ -441,8 +502,7 @@ function usa(dt) {
       const n = raspa(hit, .1, 0, macio ? .9 : .35);
       if (rosto) tiraEspuma(hit.local);
       if (n && relogioUso <= 0) { relogioUso = .12; som.navalha(); }
-      if (n && !macio && (atual.irrita += dt) > .5 && !atual.irritado) { atual.irritado = true; atual.locao = false; atual.cli.humor(-1); balao('Ai! Raspar a seco arde! Passa espuma ou toalha quente.', true); }
-      if (hit.local.z > .85 && hit.local.y > .02 && hit.local.y < .22 && Math.abs(hit.local.x) > .15 && tempoBalao <= 0) balao('Olha o meu olho, criatura!', true);
+      if (n && !macio && (atual.irrita += dt) > .5 && !atual.irritado) { mexeRaiva(12); atual.irritado = true; atual.locao = false; atual.cli.humor(-1); balao('Ai! Raspar a seco arde! Passa espuma ou toalha quente.', true); }
     }
   } else if (ferr === 'pente') {
     if (hit && ultimoHit) {
@@ -485,7 +545,7 @@ function usa(dt) {
       if (alvo) {
         borrifa(maoDir.position, alvo, 40, ferr === 'talco' ? '#ffffff' : '#9fe0e8');
         if (ferr === 'talco') tiraSoltos(alvo, .075, .7);
-        else if (hit && !atual.locao) { atual.locao = true; balao(atual.irritado ? 'Ufa, parou de arder.' : 'Cheiro bom danado!'); }
+        else if (hit && !atual.locao) { atual.locao = true; mexeRaiva(-25); balao(atual.irritado ? 'Ufa, parou de arder.' : 'Cheiro bom danado!'); }
       }
     }
   } else if (ferr === 'secador') {
@@ -534,7 +594,7 @@ function mostraCapas() {
 }
 function vestir(id) {
   const c = atual.cli;
-  if (id) { c.vestirCapa(id); balao(id === c.pf.gosto ? 'Essa capa é a minha preferida!' : 'Agora sim, protegido.'); }
+  if (id) { c.vestirCapa(id); soltos.colisor.capa = true; soltos.acordaRoupa(); balao(id === c.pf.gosto ? 'Essa capa é a minha preferida!' : 'Agora sim, protegido.'); }
   else { c.capa.visible = false; c.cabelo.usaCapa(false); balao('Tirou a capa? Vai coçar tudo…'); }
   soltos.colisor.capa = !!id;
 }
@@ -590,17 +650,18 @@ function acaoUnica(hit) {
     prendeFios(); som.clique();
   } else if (ferr === 'toalha') {
     som.abre(); toalhaQuente(!atual.tToalha);
-    if (atual.tToalha) { if (!atual.amaciou) { atual.amaciou = true; atual.humor++; } balao('Ahh… que toalha quentinha!'); }
+    if (atual.tToalha) { if (!atual.amaciou) { atual.amaciou = true; atual.humor++; } mexeRaiva(-30); balao('Ahh… que toalha quentinha!'); }
   } else if (ferr === 'espelhoMao') {
     if (atual.viu) return balao('Já vi, já vi.');
     if (!atual.cortou) return balao('Ver o quê? Você ainda nem cortou.');
     atual.viu = true; som.ui();
     const bom = avaliar(atual.cli.cabelo, atual.alvo).nota >= 70;
     if (bom) atual.humor++;
+    mexeRaiva(bom ? -10 : 10);
     balao(bom ? 'Opa, a nuca tá ficando boa!' : 'Hmm… atrás ainda não tá do jeito que eu pedi.');
   } else if (ferr === 'cafe') {
     if (atual.cafe) return balao('Mais café eu não durmo hoje.');
-    atual.cafe = true; atual.humor++; atual.cli.humor(1); som.ui(); balao('Cafezinho! Isso é que é atendimento.');
+    atual.cafe = true; mexeRaiva(-35); atual.humor++; atual.cli.humor(1); som.ui(); balao('Cafezinho! Isso é que é atendimento.');
   }
 }
 
@@ -871,6 +932,7 @@ function entrega() {
   if (d2) descontos.push([c.capa.visible ? 'Capa cheia de cabelo' : 'Cortou sem capa', d2]);
   if (!atual.alcool) descontos.push(['Sem álcool no pezinho', 3]);
   if (!c.golaId) descontos.push(['Cabelo descendo pelo pescoço (sem gola)', 4]);
+  if (atual.picoRaiva >= 70) descontos.push(['Deixou o cliente furioso', 8]); else if (atual.picoRaiva >= 45) descontos.push(['Cliente irritado', 4]);
   if (atual.irritado && !atual.locao) descontos.push(['Pele irritada, sem loção', 4]);
   if (atual.espuma?.pts.length > 25) descontos.push(['Sobrou espuma no rosto', 3]);
   const feito = atual.extra ? fezExtra(c.cabelo, atual.extra) : 0;
@@ -907,6 +969,7 @@ function despede(aceitaFiado = true) {
   $('#resultado').style.display = 'none'; $('#balao').style.display = 'none';
   balao(sorteiaFala(DESPEDIDA)); tempoBalao = 2.5;
   const c = { cli: atual.cli };
+  atual.cli.treme(0, 0); tChegada = 8;
   soltos.colisor = null; soltos.soltaDoCliente();
   tiraPresilhas(); toalhaQuente(false); atual.espuma?.malha.removeFromParent(); c.cli.vestirGola(null);
   c.cli.capa.visible = false; c.cli.cabelo.guia = null;
@@ -928,7 +991,7 @@ function hud() {
   $('#tintas').style.display = estado === 'corte' && ferr === 'tinta' ? 'flex' : 'none';
   [...$('#tintas').children].forEach((b, i) => b.classList.toggle('on', i === corTinta));
   const t = {
-    livre: '<kbd>W A S D</kbd> anda · arraste para olhar · <kbd>E</kbd> chama ou pega a vassoura · <kbd>C</kbd> caderno de cortes · <kbd>M</kbd> som',
+    livre: '<kbd>W A S D</kbd> anda · arraste para olhar · <kbd>E</kbd> chama ou pega a vassoura · <kbd>C</kbd> caderno de cortes · <kbd>V</kbd> voz · <kbd>M</kbd> som',
     corte: {
       cortar: '<kbd>botão do mouse</kbd> corta · <kbd>A D</kbd> rodeia · <kbd>W S</kbd> altura · <kbd>roda</kbd> aproxima · <kbd>botão direito</kbd> gira o retrato · <kbd>R</kbd> amplia · <kbd>Q</kbd> gira a lâmina · <kbd>Z X</kbd> troca de pente · <kbd>H</kbd> guia · <kbd>segure espaço</kbd> corte pronto',
       secar: '<kbd>segure o botão</kbd> sopra os fios soltos · <kbd>A D</kbd> rodeia · <kbd>espaço</kbd> está bom',
@@ -964,8 +1027,13 @@ tela.addEventListener('pointerdown', e => {
     const hit = raio.intersectObject(vass, true)[0];
     if (hit && hit.distance < 2.6) pegaVassoura();
   }
+  if (estado === 'livre' && !vassoura.na && !trajeto) {
+    miraEm(mouse.x, mouse.y);
+    const n = fila.findIndex(c => raio.intersectObjects([c.cli.bola, c.cli.tronco], false).some(h => h.distance < 3.5));
+    if (n >= 0) toque = { x: e.clientX, y: e.clientY, c: fila[n] };   // só chama se soltar sem arrastar
+  }
   if (estado === 'corte') { atual.reagiu ||= {}; if (!atual.reagiu[ferr] && AO_USAR[ferr] && !escolhas && Math.random() < .75) { atual.reagiu[ferr] = true; balao(sorteiaFala(AO_USAR[ferr])); } }
-  if (estado === 'corte' && CLIQUE.includes(ferr)) acaoUnica(miraCabeca(mouse.x, mouse.y));
+  if (estado === 'corte' && CLIQUE.includes(ferr)) { const h = miraCabeca(mouse.x, mouse.y); if (h) irrita(h.local, .7); acaoUnica(h); }
   else if (estado === 'corte') { usando = true; relogioUso = 0; ultimoHit = null; }
   else if (estado === 'bancada') escolhe(miraBancada());
 });
@@ -975,7 +1043,10 @@ tela.addEventListener('pointermove', e => {
   if (estado === 'livre' && (mouse.dir || mouse.esq && !vassoura.na)) { jogador.yaw += dx * .0045; jogador.pitch = clamp(jogador.pitch + dy * .0045, -1.2, 1); }
   if (estado === 'corte' && mouse.dir) retrato.gira(dx * .02, dy * .015);
 });
-addEventListener('pointerup', e => { if (e.button === 2) mouse.dir = false; else { mouse.esq = false; paraUso(); } });
+addEventListener('pointerup', e => {
+  if (toque && e.button === 0 && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) < 7) chamar(fila.indexOf(toque.c));
+  toque = null;
+  if (e.button === 2) mouse.dir = false; else { mouse.esq = false; paraUso(); } });
 tela.addEventListener('pointerleave', () => mouse.dentro = false);
 tela.addEventListener('wheel', e => { orbita.d = clamp(orbita.d + Math.sign(e.deltaY) * .06, .34, 1.3); }, { passive: true });
 addEventListener('keydown', e => {
@@ -983,11 +1054,12 @@ addEventListener('keydown', e => {
   teclas.add(k);
   if (k === 'Space') e.preventDefault();
   if (e.repeat) return;
-  if (k === 'KeyM') alternaSom();
+  if (k === 'KeyM') { const l = alternaSom(); alternaVoz(l); }
+  if (k === 'KeyV') aviso(alternaVoz() ? (temVoz() ? 'Voz ligada' : 'Este aparelho não tem voz em português') : 'Voz desligada', 3);
   if (k === 'KeyQ' && estado === 'corte') giraLinha();
   if ((k === 'KeyZ' || k === 'KeyX') && estado === 'corte' && etapa === 'cortar') setPente(clamp(pente + (k === 'KeyX' ? 1 : -1), 0, PENTES.length - 1));
   if (k === 'KeyR' && estado === 'corte') amplia();
-  if (k === 'KeyE') { if (estado === 'capas') fechaCapas(); else if (estado === 'corte') abreBancada(); else if (estado === 'bancada') fechaBancada(); else if (estado === 'livre') { if (pertoDoBanco() && !trajeto) chamar(); else if (vassoura.na) { guardaVassoura(); som.clique(); } else if (pertoDaVassoura()) pegaVassoura(); } }
+  if (k === 'KeyE') { if (estado === 'capas') fechaCapas(); else if (estado === 'corte') abreBancada(); else if (estado === 'bancada') fechaBancada(); else if (estado === 'livre') { if (pertoDoBanco() && !trajeto) chamar(olhado()); else if (vassoura.na) { guardaVassoura(); som.clique(); } else if (pertoDaVassoura()) pegaVassoura(); } }
   if (k === 'KeyC') { if (estado === 'caderno') fechaCaderno(); else abreCaderno(); }
   if (k === 'Escape') { if (estado === 'capas') fechaCapas(); else if (estado === 'bancada') fechaBancada(); else fechaCaderno(); }
   if (k === 'KeyH' && estado === 'corte' && etapa === 'cortar') { guia = !guia; pintaGuia(); aviso(guia ? 'Guia: vermelho sobra · verde no ponto · azul passou' : 'Guia desligada', 3); }
@@ -999,12 +1071,31 @@ addEventListener('keydown', e => {
   if (k.startsWith('Digit')) {
     const i = +k.slice(5) - 1;
     if (escolhas && i >= 0 && i < escolhas.length) responde(i);
+    else if (estado === 'livre' && pertoDoBanco()) { if (i >= 0) chamar(i); }
     else if (estado === 'corte' && etapa === 'cortar') { const n = PENTES.findIndex(p => p.num === k.slice(5)); if (n >= 0) setPente(n); }
   }
 });
 addEventListener('keyup', e => { teclas.delete(e.code); if (e.code === 'Space') { soltouEspaco = true; segura = 0; e.preventDefault(); } });
 addEventListener('blur', () => { teclas.clear(); mouse.esq = mouse.dir = false; segura = 0; paraUso(); });
 
+// quem você está olhando no banco (ou o primeiro)
+function olhado() {
+  let melhor = 0, cos = -2;
+  const f = camera.getWorldDirection(V());
+  fila.forEach((c, i) => { const d = c.cli.cabeca.getWorldPosition(V()).sub(camera.position).normalize().dot(f); if (d > cos) { cos = d; melhor = i; } });
+  return melhor;
+}
+let painelFila = '';
+function mostraFila() {
+  const el = $('#espera'), mostra = estado === 'livre' && !trajeto && !vassoura.na && pertoDoBanco() && fila.length;
+  el.style.display = mostra ? 'block' : 'none';
+  if (!mostra) return;
+  const chave = fila.map(c => c.cli.pf.nome).join();
+  if (chave === painelFila) return;
+  painelFila = chave;
+  el.innerHTML = '<b>Quem é o próximo?</b>';
+  fila.forEach((c, i) => { const bt = document.createElement('button'); bt.innerHTML = `<kbd>${i + 1}</kbd> ${c.cli.pf.nome}<small>${descreveCabelo(c.cli.pf)}</small>`; bt.onclick = () => chamar(i); el.appendChild(bt); });
+}
 const pertoDoBanco = () => Math.hypot(jogador.pos.x - POS.chamar.x, jogador.pos.z - POS.chamar.z) < 1.25;
 let tAviso = 0;
 function aviso(t, s) { $('#aviso').textContent = t; tAviso = s; }
@@ -1023,7 +1114,7 @@ function passo(dt) {
     }
     camAlvo.copy(jogador.pos);
     camOlha.set(fx * Math.cos(jogador.pitch), Math.sin(jogador.pitch), fz * Math.cos(jogador.pitch)).add(jogador.pos);
-    $('#dica').textContent = trajeto ? '' : pertoDoBanco() ? 'E — chamar o próximo cliente' : vassoura.na ? 'botão esquerdo varre · botão direito olha · E guarda a vassoura' : pertoDaVassoura() ? 'E — pegar a vassoura' : 'Vá até o banco e chame o próximo';
+    $('#dica').textContent = trajeto ? '' : pertoDoBanco() ? 'Escolha: tecla 1 a 4, clique na pessoa ou E para quem está olhando' : vassoura.na ? 'botão esquerdo varre · botão direito olha · E guarda a vassoura' : pertoDaVassoura() ? 'E — pegar a vassoura' : 'Vá até o banco e chame o próximo';
   } else if (estado === 'chegando') {
     camAlvo.set(.35, 1.65, 1.5); camOlha.set(0, 1.1, 0); $('#dica').textContent = '';
   } else if (estado === 'corte') {
@@ -1042,12 +1133,12 @@ function passo(dt) {
       atual.fala = 6.5 + Math.random() * 4;
       let estrago = 0; const h = atual.cli.cabelo;
       for (let i = 0; i < h.N; i++) if (atual.alvo[i] - h.len[i] > Math.max(.006, atual.alvo[i] * .4)) estrago++;
-      if (estrago > atual.estrago + 150) { atual.estrago = estrago; atual.cli.humor(-1); balao(sorteiaFala(ERRO), true); }
+      if (estrago > atual.estrago + 150) { atual.estrago = estrago; mexeRaiva(20); atual.cli.humor(-1); balao(sorteiaFala(ERRO), true); }
       else if (atual.conversas < 2 && Math.random() < .65) { atual.conversas++; const [q, a, b] = sorteiaFala(CONVERSAS); pergunta(q, [a, b]); }
       else if (tempoBalao <= 0) {
         const q = Math.random();
-        if (q < .2 && fila.length) balao(sorteiaFala(BANCO), false, fila[0].cli.pf.nome);
-        else balao(sorteiaFala(q < .55 ? PESSOAL[atual.cli.pf.nome].papo : PAPO));
+        if (q < .3 && fila.length) balao(sorteiaFala(ESPERA), false, sorteia(fila).cli);
+        else balao(sorteiaFala(q < .82 ? CORTANDO : q < .9 ? PESSOAL[atual.cli.pf.nome].papo : PAPO), atual.raiva > 70);
       }
     }
     guiaT -= dt;
@@ -1090,6 +1181,13 @@ function passo(dt) {
   if (atual) { atual.cli.cabelo.passo(); atual.cli.piscar(dt); }
   atual?.cli.olhaPara(camera.position);
   for (const c of fila) c.cli.piscar(dt);
+  if (atual) atual.cli.treme(performance.now() / 1000, atual.raiva);
+  if (estado !== 'titulo') {
+    // com lugar vago, de tempos em tempos chega mais alguém
+    if (fila.length < LUGARES && !trajeto && (tChegada -= dt) <= 0) { if (chegaUm()) som.porta(); tChegada = 18; }
+    papoDoBanco(dt);
+  }
+  barraRaiva(dt); mostraFila();
   if (trajeto) trajeto.c.cli.piscar(dt);
   soltos.passo();
   passoGotas();

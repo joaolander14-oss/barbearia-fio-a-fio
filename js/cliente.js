@@ -164,7 +164,7 @@ function membro(a, b, ra, rb, m, pai) {
 }
 // tecido: um torno com pregas em volta
 function torno(pontos, segmentos, prega) {
-  const geo = new THREE.LatheGeometry(new THREE.SplineCurve(pontos.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(48), segmentos);
+  const geo = new THREE.LatheGeometry(pontos.map(([r, y]) => new THREE.Vector2(r, y)), segmentos);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z), k = prega(a, y);
@@ -178,7 +178,8 @@ export class Cliente {
     this.pf = perfil;
     this.grupo = new THREE.Group();          // origem = chão, sob o cliente
     const corpo = this.corpo = new THREE.Group(); this.grupo.add(corpo);
-    const cab = this.cabeca = new THREE.Group(); this.grupo.add(cab);
+    const cab = this.busto = new THREE.Group(); this.grupo.add(cab);
+    const cran = this.cabeca = new THREE.Group(); this.grupo.add(cran);
     const camisa = mat(perfil.camisa, { roughness: .9, side: THREE.DoubleSide }), calca = mat('#2c3444', { roughness: .9 });
     const pele = mat(perfil.pele, { roughness: .6 }), sombra = mat(new THREE.Color(perfil.pele).multiplyScalar(.72), { roughness: .7 });
     const sapato = mat('#1a1614', { roughness: .35 }), botao = mat('#ece6d8', { roughness: .4 });
@@ -221,7 +222,7 @@ export class Cliente {
     const mapa = new THREE.CanvasTexture(pintura.cor); mapa.colorSpace = THREE.SRGBColorSpace; mapa.anisotropy = 8; mapa.wrapS = THREE.RepeatWrapping;
     const relevo = new THREE.CanvasTexture(pintura.rel); relevo.anisotropy = 8; relevo.wrapS = THREE.RepeatWrapping;
     this.texturas = [mapa, relevo];
-    this.bola = peca(rosto3d.geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: mapa, bumpMap: relevo, bumpScale: 1.1, roughness: .52, side: THREE.DoubleSide }), 0, 0, 0, cab);
+    this.bola = peca(rosto3d.geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: mapa, bumpMap: relevo, bumpScale: 1.1, roughness: .52, side: THREE.DoubleSide }), 0, 0, 0, cran);
     const cilio = new THREE.MeshBasicMaterial({ color: '#140c08', transparent: true, opacity: perfil.mulher ? .38 : .18, side: THREE.DoubleSide, depthWrite: false });
     this.bola.material = [this.bola.material, cilio];
     // o mouse mira numa cópia sem as expressões, que é bem mais leve de testar
@@ -238,7 +239,7 @@ export class Cliente {
     const ro = rosto3d.ro;
     for (const [i, centro] of rosto3d.olhos.entries()) {
       const s = Math.sign(centro.x) || (i ? 1 : -1);
-      const o = new THREE.Group(); o.position.copy(centro); cab.add(o);
+      const o = new THREE.Group(); o.position.copy(centro); cran.add(o);
       const globo = new THREE.Group(); o.add(globo);
       peca(new THREE.SphereGeometry(ro, 32, 24), branco, 0, 0, 0, globo);
       peca(new THREE.SphereGeometry(ro * 1.008, 40, 12, 0, Math.PI * 2, 0, .43), irisMat, 0, 0, 0, globo).rotation.x = Math.PI / 2;
@@ -259,8 +260,8 @@ export class Cliente {
 
     // cabelo
     this.cabelo = new Cabelo(fios || fiosDoPerfil(perfil), this.tab);
-    cab.add(this.cabelo.mesh);
-    this.cabeca.position.y = 1.28;
+    cran.add(this.cabelo.mesh);
+    this.cabeca.position.y = this.busto.position.y = 1.28;
     this.prepararCouro();
     this.pintarCouro();
   }
@@ -271,7 +272,15 @@ export class Cliente {
   vestirGola(id) {
     if (this.gola) { this.gola.removeFromParent(); this.gola.traverse(o => o.geometry?.dispose()); this.gola = null; }
     this.golaId = id;
-    if (id) { this.gola = golaNoPescoco(id); this.cabeca.add(this.gola); }
+    if (id) { this.gola = golaNoPescoco(id); this.busto.add(this.gola); }
+  }
+  // irritado: balança a cabeça; furioso: o corpo treme
+  treme(t, raiva) {
+    const c = Math.max(0, (raiva - 45) / 55), b = Math.max(0, (raiva - 65) / 35);
+    this.cabeca.rotation.y = Math.sin(t * 13) * .09 * c * (.6 + .4 * Math.sin(t * 2.3));
+    this.cabeca.rotation.z = Math.sin(t * 9.5) * .022 * c;
+    this.grupo.position.x = Math.sin(t * 41) * .005 * b;
+    this.grupo.position.z = Math.sin(t * 33 + 1) * .004 * b;
   }
   humor(h) { // -1 bravo, 0 neutro, 1 feliz
     this.humorAtual = h;
