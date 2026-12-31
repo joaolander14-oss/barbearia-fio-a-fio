@@ -1,6 +1,6 @@
 // O salão: paredes, espelho, cadeira, bancada com gavetas, banco de espera e os objetos das ferramentas.
 import * as THREE from 'three';
-import { penteGuia, penteTesoura, penteDeMao, tesoura, navalha, itemExtra } from './itens.js';
+import { penteGuia, penteDeMao, tesoura, navalha, itemExtra } from './itens.js';
 
 const mat = (cor, o = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: .75, ...o });
 function peca(geo, m, x, y, z, pai) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); geo.computeBoundingSphere(); o.castShadow = geo.boundingSphere.radius > .035; o.receiveShadow = true; pai.add(o); return o; }
@@ -142,9 +142,7 @@ export const PENTES = [
 ];
 
 export const modeloPente = i => penteGuia(i, PENTES[i]);
-// a tesoura de desbaste tem a própria fileira, com dois pentes mais compridos
-export const PENTES_DESBASTE = [{ num: '0', nome: 'sem pente', mm: 0 }, ...PENTES.slice(1, 13), P_('14', 45), P_('16', 50)];
-export const modeloPenteTesoura = i => penteTesoura(i, PENTES_DESBASTE[i]);
+
 
 // o que fica em cima do pano: [id, nome, x, z, ajuste]
 const EM_CIMA = [
@@ -302,8 +300,8 @@ export function montarSalao(cena) {
     return { grupo: gv, puxadores: [frente, puxa, p], itens, z0: -1.3, aberta: false };
   });
 
-  // fileira de baixo: uma gaveta de pentes da maquininha e outra do desbaste
-  for (const [titulo, chave, lista, faz, x] of [['PENTES DA MÁQUINA', 'pente', PENTES, modeloPente, -.37], ['PENTES DO DESBASTE', 'penteD', PENTES_DESBASTE, modeloPenteTesoura, .37]]) {
+  // embaixo, no meio: a gaveta dos pentes da maquininha
+  for (const [titulo, chave, lista, faz, x] of [['PENTES DA MÁQUINA', 'pente', PENTES, modeloPente, 0]]) {
     const i = gavetas.length, gv = new THREE.Group(); gv.position.set(x, .41, -1.3); g.add(gv);
     caixa(.68, .02, .38, mm, 0, -.11, 0, gv);
     for (const s of [-1, 1]) caixa(.015, .1, .38, mm, s * .333, -.06, 0, gv);
@@ -316,8 +314,7 @@ export function montarSalao(cena) {
       const fundo = k < 8, it = new THREE.Group(); gv.add(it);
       it.position.set(-.287 + (fundo ? k : k - 8 + .5) * .082, -.075, fundo ? -.085 : .075);
       const m = faz(k); it.add(m);
-      if (chave === 'penteD') { if (k) { m.rotation.z = Math.PI / 2; m.position.set(-.01, .006, .045); } else m.add(peca(new THREE.BoxGeometry(.03, .004, .06), metal, 0, .004, 0, m)); }
-      else m.scale.setScalar(.95);
+      m.scale.setScalar(.95);
       const alvo = new THREE.Mesh(new THREE.BoxGeometry(.075, .07, .12), new THREE.MeshBasicMaterial({ visible: false })); alvo.position.y = .02; it.add(alvo);
       alvo.userData = { [chave]: k, gaveta: i };
       const tag = new THREE.Mesh(new THREE.PlaneGeometry(.03, .03), new THREE.MeshBasicMaterial({ map: textura(128, 128, (c, w, h) => {
