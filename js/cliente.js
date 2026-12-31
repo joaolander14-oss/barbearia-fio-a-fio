@@ -1,6 +1,6 @@
 // Clientes: bloco (corpo) + esfera (cabeça) + cabelo, sobrancelha e barba fio a fio. E os cortes pedidos.
 import * as THREE from 'three';
-import { R, GRUPO, MIN, Cabelo } from './cabelo.js';
+import { R, GRUPO, MIN, Cabelo, PERFIL_CAPA, PERFIL_TRONCO, golaZ, achatado, prega } from './cabelo.js';
 import { criaCabeca, sorteiaRosto, pintaRosto } from './rosto.js';
 import { mao as criaMao } from './maos.js';
 import { CAPAS, texturaCapa, golaNoPescoco } from './itens.js';
@@ -68,7 +68,7 @@ export function novoPerfil() {
   const textura = pesado([['liso', 30], ['ondulado', 24], ['cacheado', 24], ['crespo', 22]]);
   const tamanho = pesado([['curto', 30], ['medio', 34], ['comprido', 21], ['enorme', mulher ? 30 : 15]]);
   return {
-    nome, mulher, menino, rosto: sorteiaRosto(),
+    nome, mulher, menino, rosto: sorteiaRosto(mulher || menino),
     pele: sorteia(PELES), camisa: sorteia(CAMISAS), cor,
     barba: !mulher && !menino && Math.random() < .55,
     textura, tamanho,
@@ -184,13 +184,14 @@ export class Cliente {
     const sapato = mat('#1a1614', { roughness: .35 }), botao = mat('#ece6d8', { roughness: .4 });
 
     // tronco com ombros, cintura e gola
-    const tronco = torno([[.001, -.665], [.15, -.66], [.148, -.55], [.165, -.42], [.188, -.3], [.19, -.245], [.15, -.2], [.085, -.176], [.056, -.165]], 56,
+    const tronco = torno([[.001, -.667], ...[...PERFIL_TRONCO].reverse(), [.05, -.168]], 56,
       (a, y) => 1 + .022 * Math.sin(a * 9 + y * 30) * suave(-.3, -.5, y) + .01 * Math.sin(a * 17 - y * 55));
-    this.tronco = peca(tronco, camisa, 0, 0, 0, cab); this.tronco.scale.z = .64;
-    for (const s of [-1, 1]) {
-      const gola = peca(new THREE.ConeGeometry(.02, .042, 4), camisa, s * .03, -.184, .056, cab);
-      gola.rotation.set(Math.PI - .5, 0, s * .75); gola.scale.z = .18;
+    { // o tronco é achatado, mas a gola fica redonda em volta do pescoço
+      const p = tronco.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, p.getZ(i) * achatado(y) + golaZ(y)); }
+      tronco.computeVertexNormals();
     }
+    this.tronco = peca(tronco, camisa, 0, 0, 0, cab);
     for (let i = 0; i < 4; i++) peca(new THREE.SphereGeometry(.006, 8, 6), botao, 0, -.25 - i * .085, (.188 - i * .009) * .64 + .004, cab).scale.z = .45;
     peca(new THREE.CylinderGeometry(.153, .153, .032, 48, 1, true), mat('#3a2416', { side: THREE.DoubleSide, roughness: .5 }), 0, -.648, 0, cab).scale.z = .66;
     peca(new THREE.BoxGeometry(.032, .028, .008), mat('#c9a44a', { metalness: .8, roughness: .3 }), 0, -.648, .103, cab);
@@ -249,12 +250,12 @@ export class Cliente {
     // capa com dobras
     this.capa = new THREE.Group(); this.capa.visible = false; cab.add(this.capa);
     const pano = mat('#e9e6df', { side: THREE.DoubleSide, roughness: .86 });
-    const capa = torno([[.355, -.67], [.33, -.55], [.312, -.46], [.29, -.31], [.243, -.205], [.155, -.168], [.095, -.152], [.072, -.138]], 160,
-      (a, y) => 1 + suave(-.19, -.5, y) * (.05 * (Math.sin(a * 11) * .5 + .5) + .022 * (Math.sin(a * 23 + y * 18) * .5 + .5)));
+    const capa = torno([...PERFIL_CAPA].reverse(), 160, prega);
+    { const p = capa.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - golaZ(p.getY(i))); capa.computeVertexNormals(); }   // o pano é girado meia volta
     this.pano = peca(capa, pano, 0, 0, 0, this.capa); this.pano.rotation.y = Math.PI;
     this.capaId = 'branca'; this.golaId = null; this.gola = null;
-    peca(new THREE.TorusGeometry(.07, .0075, 8, 38), mat('#b3342c', { roughness: .6 }), 0, -.14, -.006, this.capa).rotation.x = Math.PI / 2;
-    peca(new THREE.SphereGeometry(.009, 9, 7), mat('#c9ced4', { metalness: .9, roughness: .25 }), 0, -.14, -.079, this.capa);
+    peca(new THREE.TorusGeometry(.087, .0075, 8, 48), mat('#b3342c', { roughness: .6 }), 0, -.132, -.014, this.capa).rotation.x = Math.PI / 2;
+    peca(new THREE.SphereGeometry(.009, 9, 7), mat('#c9ced4', { metalness: .9, roughness: .25 }), 0, -.132, -.106, this.capa);
 
     // cabelo
     this.cabelo = new Cabelo(fios || fiosDoPerfil(perfil), this.tab);
@@ -264,7 +265,7 @@ export class Cliente {
     this.pintarCouro();
   }
   vestirCapa(id) {
-    this.capaId = id; this.capa.visible = true;
+    this.capaId = id; this.capa.visible = true; this.cabelo.usaCapa(true);
     this.pano.material.map = texturaCapa(id); this.pano.material.color.set('#ffffff'); this.pano.material.needsUpdate = true;
   }
   vestirGola(id) {

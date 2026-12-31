@@ -308,6 +308,7 @@ export function golaNoPescoco(id) {
     anel([[.092, -.155], [.08, -.138], [.064, -.128], [.054, -.112]], m, .012);
     for (const [r, y] of [[.066, -.133], [.058, -.118]]) aro(r, .008, m, 0, y, -.01, g).rotation.x = Math.PI / 2;
   }
+  g.scale.set(1.5, 1, 1.5);                     // em volta do pescoço de verdade
   return g;
 }
 

@@ -32,7 +32,7 @@ export function criaRetrato(canvas) {
     const k = (longo ? 'longo' : 'curto') + textura;
     if (!manequins[k]) {
       const pf = { nome: 'Manequim', mulher: false, menino: false, pele: '#d9a47c', camisa: '#3b4a5c', cor: [.09, .045, .02], barba: false, textura, tamanho: longo ? 'enorme' : 'medio' };
-      const m = new Cliente(pf, fiosDoPerfil(pf)); m.capa.visible = true; m.grupo.visible = false; sc.add(m.grupo);
+      const m = new Cliente(pf, fiosDoPerfil(pf)); m.capa.visible = true; m.cabelo.usaCapa(true); m.grupo.visible = false; sc.add(m.grupo);
       manequins[k] = m;
     }
     return manequins[k];
@@ -46,7 +46,7 @@ export function criaRetrato(canvas) {
         const pe = f.grupo === 0 && emPe ? emPe(f.n) : 0;
         return { ...f, len: at.alvo[i], lift: pe || f.lift, gel: pe ? 1 : 0 };
       }));
-      cli.cabelo.envia(); cli.capa.visible = true; cli.humor(1);
+      cli.cabelo.envia(); cli.capa.visible = true; cli.cabelo.usaCapa(true); cli.humor(1);
       sc.add(cli.grupo); ang = at.pedido.corte.desenho ? 1.55 : .6; el = .08; dist = at.pedido.corte.desenho ? .7 : .84; desenha();
     },
     gira,

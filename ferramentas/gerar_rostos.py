@@ -10,8 +10,9 @@ def obj(nome):
         elif l.startswith('f '): F.append([int(a.split('/')[0]) - 1 for a in l.split()[1:]])
     return np.array(V, 'f8'), F
 N, F = obj('generic_neutral_mesh')
-NM = 50
+NM = 100
 modos = np.array([obj(f'identity{i:03d}')[0] - N for i in range(NM)])
+NB = 64   # rostos base do jogo
 
 LM = [1225,1888,1052,367,1719,1722,2199,1447,966,3661,4390,3927,3924,2608,3272,4088,3443,268,493,1914,2044,1401,3615,4240,4114,2734,2509,978,4527,4942,4857,1140,2075,1147,4269,3360,1507,1542,1537,1528,1518,1511,3742,3751,3756,3721,3725,3732,5708,5695,2081,0,4275,6200,6213,6346,6461,5518,5957,5841,5702,5711,5533,6216,6207,6470,5517,5966]
 
@@ -76,13 +77,33 @@ usados = np.unique(tri)
 novo = -np.ones(len(N), int); novo[usados] = np.arange(len(usados))
 tri2 = novo[tri]
 base = ((N[usados] - c) * s).astype('<f4')
-md = modos[:, usados] * s
+# rostos base: entre 4000 combinações das variações escaneadas, as 64 mais diferentes entre si
+rng = np.random.default_rng(7)
+W = np.clip(rng.standard_normal((4000, NM)) * np.where(np.arange(NM) < 12, 1.15, .8), -2.3, 2.3)
+face = modos[:, :6706].reshape(NM, -1)
+Df = (W @ face).astype('f4')
+tam = np.linalg.norm(Df, axis=1)
+cand = np.flatnonzero(tam < np.percentile(tam, 93))
+esc_ = [cand[np.argmin(tam[cand])]]
+dist = np.linalg.norm(Df[cand] - Df[esc_[0]], axis=1)
+while len(esc_) < NB:
+    i = cand[dist.argmax()]; esc_.append(i)
+    dist = np.minimum(dist, np.linalg.norm(Df[cand] - Df[i], axis=1))
+md = np.array([np.tensordot(W[i], modos[:, usados], 1) for i in esc_]) * s
+# ordena do mais delicado (mandíbula estreita, testa lisa) ao mais pesado
+def marca(d):
+    P_ = base + d
+    g = lambda k: P_[novo[LM[k]]]
+    return (g(12)[0] - g(4)[0]) + 1.5 * ((g(19)[2] + g(24)[2]) / 2 - g(27)[2]) + .5 * (g(27)[1] - g(8)[1])
+md = md[np.argsort([marca(d) for d in md])]
+d0 = [np.linalg.norm(md[i] - md[j], axis=1).mean() for i in range(NB) for j in range(i)]
+print('rostos base', NB, 'diferença média mínima (mm)', round(min(d0) * 1000, 2))
 esc = (np.abs(md).max(axis=(1, 2)) / 32000).astype('<f4')
 mq = np.round(md / esc[:, None, None]).astype('<i2')
 parte_v = np.zeros(len(usados), 'u1')
 for p in range(4): parte_v[tri2[parte_de_tri == p].ravel()] = p
 uv = None
-cab = dict(nv=len(usados), nt=len(tri2), nm=NM,
+cab = dict(nv=len(usados), nt=len(tri2), nm=NB,
            lm=[int(novo[i]) for i in LM],
            olhos=[((o - c) * s).round(6).tolist() for o in olho],
            raioOlho=float(np.linalg.norm(N[21451:22221] - olho[0], axis=1).mean() * s.mean()))

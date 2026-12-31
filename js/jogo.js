@@ -158,6 +158,7 @@ function montaPedido(pedido) {
 
 function chamar() {
   if (estado !== 'livre' || !fila.length || trajeto) return;
+  guardaVassoura();
   const treino = CORTES.find(c => c.id === jogo.treino);
   if (treino && !possivel(fila[0].fios, treino)) { fila[0].cli.descarta(); fila[0] = criaCliente(treino); sentaNoBanco(fila[0], 0); }
   const c = fila.shift();
@@ -534,7 +535,7 @@ function mostraCapas() {
 function vestir(id) {
   const c = atual.cli;
   if (id) { c.vestirCapa(id); balao(id === c.pf.gosto ? 'Essa capa é a minha preferida!' : 'Agora sim, protegido.'); }
-  else { c.capa.visible = false; balao('Tirou a capa? Vai coçar tudo…'); }
+  else { c.capa.visible = false; c.cabelo.usaCapa(false); balao('Tirou a capa? Vai coçar tudo…'); }
   soltos.colisor.capa = !!id;
 }
 
@@ -662,11 +663,78 @@ function pintaGuia() {
   } else if (h.guia) { h.guia = null; for (let i = 0; i < h.N; i++) h.pinta(i); }
 }
 
+// ---------- vassoura ----------
+const vass = salao.vassoura, pa = salao.pa;
+const casaVass = V(-2.78, 0, -1.15);
+const vassoura = { na: false, cabeca: V(), antes: V(), dir: V(0, 0, -1), somT: 0, recolhidos: 0 };
+function guardaVassoura() {
+  vassoura.na = false;
+  vass.position.copy(casaVass); vass.rotation.set(-.06, .9, -.07);
+}
+function pegaVassoura() {
+  vassoura.na = true;
+  const f = V(-Math.sin(jogador.yaw), 0, -Math.cos(jogador.yaw));
+  vassoura.cabeca.copy(jogador.pos).addScaledVector(f, .9).setY(0); vassoura.antes.copy(vassoura.cabeca); vassoura.dir.copy(f);
+  som.pente(); aviso('Segure o botão esquerdo e arraste para varrer. Leve o cabelo até a pá.', 4);
+}
+const pertoDaVassoura = () => Math.hypot(jogador.pos.x - casaVass.x, jogador.pos.z - casaVass.z) < 1.3;
+guardaVassoura();
+function seguraVassoura(dt) {
+  if (modeloMao) modeloMao.visible = false;
+  const f = V(-Math.sin(jogador.yaw), 0, -Math.cos(jogador.yaw)), lado = V(-f.z, 0, f.x);
+  const alvo = jogador.pos.clone().addScaledVector(f, .95).addScaledVector(lado, .2).setY(.04);
+  if (mouse.esq) {
+    miraEm(mouse.x, mouse.y);
+    const o = raio.ray.origin, d = raio.ray.direction;
+    const t = d.y < -.05 ? -o.y / d.y : 3;
+    alvo.copy(o).addScaledVector(d, t).setY(0);
+    const h = alvo.clone().sub(jogador.pos).setY(0), longe = clamp(h.length(), .35, 1.7);
+    h.setLength(longe); alvo.set(jogador.pos.x + h.x, 0, jogador.pos.z + h.z);
+  }
+  alvo.x = clamp(alvo.x, -2.8, 2.3); alvo.z = clamp(alvo.z, -.98, 3.1);
+  vassoura.antes.copy(vassoura.cabeca);
+  vassoura.cabeca.lerp(alvo, Math.min(1, dt * 16));
+  const passoV = vassoura.cabeca.clone().sub(vassoura.antes).setY(0), dist = passoV.length();
+  vassoura.somT -= dt;
+  if (dist > .0015) {
+    passoV.divideScalar(dist);
+    // as cerdas ficam atravessadas; ida e volta usam o mesmo lado
+    if (mouse.esq) vassoura.dir.lerp(passoV.clone().multiplyScalar(passoV.dot(vassoura.dir) < 0 ? -1 : 1), .5).normalize();
+    if (mouse.esq && vassoura.cabeca.y < .02) {
+      let n = 0;
+      // em passos curtos, para não pular fios num movimento rápido
+      const k = Math.max(1, Math.ceil(dist / .04));
+      for (let i = 1; i <= k; i++) {
+        const q = vassoura.antes.clone().lerp(vassoura.cabeca, i / k);
+        n += soltos.vassourada(q.x, q.z, passoV.x, passoV.z, .21);
+      }
+      if (vassoura.somT <= 0) { vassoura.somT = .16; if (n) som.tufo(Math.min(160, n), false); else som.pente(); }
+      const r = soltos.varrer(pa.position, .2);
+      if (r) { vassoura.recolhidos += r; aviso(`${vassoura.recolhidos} fios na pá`, 2); som.clique(); }
+    }
+  }
+  if (!mouse.esq) vassoura.dir.copy(f);
+  // cabo: do pé das cerdas até as mãos
+  const mao = naTela(.2, -.36, -.6), eixo = mao.clone().sub(vassoura.cabeca);
+  const comp = Math.min(1.3, eixo.length()); eixo.normalize();
+  const x = V(-vassoura.dir.z, 0, vassoura.dir.x); x.addScaledVector(eixo, -x.dot(eixo)).normalize();
+  vass.position.copy(vassoura.cabeca);
+  vass.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, eixo, V().crossVectors(x, eixo)));
+  const g1 = vassoura.cabeca.clone().addScaledVector(eixo, comp), g2 = vassoura.cabeca.clone().addScaledVector(eixo, comp - .3);
+  for (const [m, braco, p, sx] of [[maoDir, bracoDir, g1, .42], [maoEsq, bracoEsq, g2, -.3]]) {
+    m.position.copy(p); m.quaternion.copy(camera.quaternion); m.rotateY(sx > 0 ? .5 : -.5);
+    m.visible = braco.visible = true; m.updateMatrixWorld();
+    braco.liga(tmp2.set(0, 0, .04).applyMatrix4(m.matrixWorld), naTela(sx, -.62, -.4));
+  }
+}
+
 // ---------- mãos em cena ----------
 const tmp = V(), tmp2 = V();
 const naTela = (x, y, z) => V(x * Math.min(1.3, camera.aspect), y, z).applyMatrix4(camera.matrixWorld);
-function posicionaMaos() {
+function posicionaMaos(dt = .016) {
   maoDir.visible = maoEsq.visible = bracoDir.visible = bracoEsq.visible = marca.visible = false;
+  if (modeloMao) modeloMao.visible = true;
+  if (estado === 'livre' && vassoura.na) { seguraVassoura(dt); return; }
   if (estado === 'livre') {
     maoDir.position.copy(V(.15, -.13, -.36).applyMatrix4(camera.matrixWorld));
     maoDir.quaternion.copy(camera.quaternion); maoDir.rotateY(.5);
@@ -860,7 +928,7 @@ function hud() {
   $('#tintas').style.display = estado === 'corte' && ferr === 'tinta' ? 'flex' : 'none';
   [...$('#tintas').children].forEach((b, i) => b.classList.toggle('on', i === corTinta));
   const t = {
-    livre: '<kbd>W A S D</kbd> anda · arraste para olhar · <kbd>E</kbd> chama · <kbd>C</kbd> caderno de cortes · <kbd>V</kbd> varre · <kbd>M</kbd> som',
+    livre: '<kbd>W A S D</kbd> anda · arraste para olhar · <kbd>E</kbd> chama ou pega a vassoura · <kbd>C</kbd> caderno de cortes · <kbd>M</kbd> som',
     corte: {
       cortar: '<kbd>botão do mouse</kbd> corta · <kbd>A D</kbd> rodeia · <kbd>W S</kbd> altura · <kbd>roda</kbd> aproxima · <kbd>botão direito</kbd> gira o retrato · <kbd>R</kbd> amplia · <kbd>Q</kbd> gira a lâmina · <kbd>Z X</kbd> troca de pente · <kbd>H</kbd> guia · <kbd>segure espaço</kbd> corte pronto',
       secar: '<kbd>segure o botão</kbd> sopra os fios soltos · <kbd>A D</kbd> rodeia · <kbd>espaço</kbd> está bom',
@@ -891,6 +959,11 @@ tela.addEventListener('pointerdown', e => {
   if (e.button === 2) { mouse.dir = true; return; }
   if (e.button !== 0) return;
   mouse.esq = true;
+  if (estado === 'livre' && !vassoura.na) {
+    miraEm(mouse.x, mouse.y);
+    const hit = raio.intersectObject(vass, true)[0];
+    if (hit && hit.distance < 2.6) pegaVassoura();
+  }
   if (estado === 'corte') { atual.reagiu ||= {}; if (!atual.reagiu[ferr] && AO_USAR[ferr] && !escolhas && Math.random() < .75) { atual.reagiu[ferr] = true; balao(sorteiaFala(AO_USAR[ferr])); } }
   if (estado === 'corte' && CLIQUE.includes(ferr)) acaoUnica(miraCabeca(mouse.x, mouse.y));
   else if (estado === 'corte') { usando = true; relogioUso = 0; ultimoHit = null; }
@@ -899,7 +972,7 @@ tela.addEventListener('pointerdown', e => {
 tela.addEventListener('pointermove', e => {
   mouse.x = e.clientX; mouse.y = e.clientY; mouse.dentro = true;
   const dx = e.clientX - mouse.px, dy = e.clientY - mouse.py; mouse.px = e.clientX; mouse.py = e.clientY;
-  if (estado === 'livre' && (mouse.esq || mouse.dir)) { jogador.yaw += dx * .0045; jogador.pitch = clamp(jogador.pitch + dy * .0045, -1.2, 1); }
+  if (estado === 'livre' && (mouse.dir || mouse.esq && !vassoura.na)) { jogador.yaw += dx * .0045; jogador.pitch = clamp(jogador.pitch + dy * .0045, -1.2, 1); }
   if (estado === 'corte' && mouse.dir) retrato.gira(dx * .02, dy * .015);
 });
 addEventListener('pointerup', e => { if (e.button === 2) mouse.dir = false; else { mouse.esq = false; paraUso(); } });
@@ -914,7 +987,7 @@ addEventListener('keydown', e => {
   if (k === 'KeyQ' && estado === 'corte') giraLinha();
   if ((k === 'KeyZ' || k === 'KeyX') && estado === 'corte' && etapa === 'cortar') setPente(clamp(pente + (k === 'KeyX' ? 1 : -1), 0, PENTES.length - 1));
   if (k === 'KeyR' && estado === 'corte') amplia();
-  if (k === 'KeyE') { if (estado === 'capas') fechaCapas(); else if (estado === 'corte') abreBancada(); else if (estado === 'bancada') fechaBancada(); else if (estado === 'livre' && pertoDoBanco()) chamar(); }
+  if (k === 'KeyE') { if (estado === 'capas') fechaCapas(); else if (estado === 'corte') abreBancada(); else if (estado === 'bancada') fechaBancada(); else if (estado === 'livre') { if (pertoDoBanco() && !trajeto) chamar(); else if (vassoura.na) { guardaVassoura(); som.clique(); } else if (pertoDaVassoura()) pegaVassoura(); } }
   if (k === 'KeyC') { if (estado === 'caderno') fechaCaderno(); else abreCaderno(); }
   if (k === 'Escape') { if (estado === 'capas') fechaCapas(); else if (estado === 'bancada') fechaBancada(); else fechaCaderno(); }
   if (k === 'KeyH' && estado === 'corte' && etapa === 'cortar') { guia = !guia; pintaGuia(); aviso(guia ? 'Guia: vermelho sobra · verde no ponto · azul passou' : 'Guia desligada', 3); }
@@ -923,7 +996,6 @@ addEventListener('keydown', e => {
     if (estado === 'corte' && etapa !== 'cortar') { proximaEtapa(); segura = -1; }
     else if (estado === 'espelho' && tResultado <= 0) despede(true);
   }
-  if (k === 'KeyV' && estado === 'livre') { const n = soltos.varrer(jogador.pos, 1.3); som.pente(); aviso(n ? `${n} fios varridos` : 'Nada para varrer aqui', 2); }
   if (k.startsWith('Digit')) {
     const i = +k.slice(5) - 1;
     if (escolhas && i >= 0 && i < escolhas.length) responde(i);
@@ -951,7 +1023,7 @@ function passo(dt) {
     }
     camAlvo.copy(jogador.pos);
     camOlha.set(fx * Math.cos(jogador.pitch), Math.sin(jogador.pitch), fz * Math.cos(jogador.pitch)).add(jogador.pos);
-    $('#dica').textContent = trajeto ? '' : pertoDoBanco() ? 'E — chamar o próximo cliente' : 'Vá até o banco e chame o próximo';
+    $('#dica').textContent = trajeto ? '' : pertoDoBanco() ? 'E — chamar o próximo cliente' : vassoura.na ? 'botão esquerdo varre · botão direito olha · E guarda a vassoura' : pertoDaVassoura() ? 'E — pegar a vassoura' : 'Vá até o banco e chame o próximo';
   } else if (estado === 'chegando') {
     camAlvo.set(.35, 1.65, 1.5); camOlha.set(0, 1.1, 0); $('#dica').textContent = '';
   } else if (estado === 'corte') {
@@ -1009,7 +1081,7 @@ function passo(dt) {
   camera.position.lerp(camAlvo, k); olhaAtual.lerp(camOlha, k);
   camera.lookAt(olhaAtual); camera.updateMatrixWorld();
 
-  posicionaMaos();
+  posicionaMaos(dt);
   usa(dt);
   retorno(dt);
   // tremor leve enquanto a lâmina trabalha
@@ -1057,7 +1129,7 @@ $('#btJogar').onclick = () => { iniciaSom(); $('#titulo').style.display = 'none'
 // acesso para testes
 window.FIO = {
   get estado() { return estado; }, get etapa() { return etapa; }, get atual() { return atual; }, get fila() { return fila; }, get jogo() { return jogo; },
-  soltos, orbita, jogador, camera, renderer, salao,
+  soltos, vassoura, pegaVassoura, guardaVassoura, orbita, jogador, camera, renderer, salao,
   anda(s) { for (let i = 0; i < s * 60; i++) passo(1 / 60); desenha(); },
   passo, desenha, revelaFoto, retrato, chamar, trocaFerramenta, setPente, abreBancada, fechaBancada, abreCapas, fechaCapas, acaoUnica, proximaEtapa, despede, escolhe, raspa, tesourada, miraCabeca, abreCaderno, giraLinha, fechaCaderno, mostraFamilia, pedeCorte, responde,
 };

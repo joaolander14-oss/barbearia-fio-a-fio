@@ -77,27 +77,64 @@ function escreve(f, i, p, src, o, largura) {
   }
 }
 
-// raio da capa/ombros na altura y (relativa ao centro da cabeça)
-const raioCapa = y => y > -0.195 ? 0.085 + (-0.14 - y) * 2.8 : 0.24 + Math.min(0.1, (-0.195 - y) * 0.3);
+// ---------- capa e tronco: superfícies de revolução [raio, altura], relativas ao centro da cabeça ----------
+// a mesma forma desenha o pano e segura os fios, então eles escorregam por cima em vez de atravessar
+export const PERFIL_CAPA = [[.084, -.128], [.102, -.15], [.16, -.168], [.245, -.205], [.29, -.31], [.312, -.46], [.33, -.55], [.355, -.67]];
+export const PERFIL_TRONCO = [[.082, -.158], [.092, -.168], [.112, -.178], [.155, -.2], [.19, -.245], [.188, -.3], [.165, -.42], [.148, -.55], [.15, -.665]];
+const suave = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const golaZ = y => -.014 * suave(-.27, -.175, y);                 // a gola acompanha o pescoço, um pouco para trás
+export const achatado = y => .64 + .36 * suave(-.27, -.175, y);           // o tronco é mais fino que largo
+// pregas do pano (a = ângulo em volta)
+export const prega = (a, y) => 1 + suave(-.19, -.5, y) * (.05 * (Math.sin(a * 11) * .5 + .5) + .022 * (Math.sin(a * 23 + y * 18) * .5 + .5));
 
-// ---------- colisão no espaço da cabeça (esfera + capa/ombros) ----------
-function empurra(a, o, folga, tab) {
+const fora = [0, 0, 0];
+// ponto (x,y,z) no espaço da cabeça; se estiver dentro, devolve em `fora` o lugar na superfície
+export function dentroDoPano(x, y, z, capa, folga) {
+  const P_ = capa ? PERFIL_CAPA : PERFIL_TRONCO, topo = P_[0][1];
+  if (y >= topo + folga * .5 || y < P_[P_.length - 1][1]) return false;
+  const cz = golaZ(y), ez = capa ? 1 : achatado(y), zz = (z - cz) / ez;
+  const h = Math.hypot(x, zz);
+  if (h > .38) return false;
+  const F = capa ? prega(Math.atan2(-x, -zz), y) : 1, hn = h / F;
+  let i = 1;
+  while (i < P_.length - 1 && y < P_[i][1]) i++;
+  const [r0, y0] = P_[i - 1], [r1, y1] = P_[i], rs = r0 + (r1 - r0) * Math.max(0, Math.min(1, (y - y0) / (y1 - y0)));
+  if (hn >= rs + folga) return false;
+  // ponto mais próximo do perfil (empurrado para fora pela folga): é isso que faz escorregar
+  let melhor = 1e9, bh = rs + folga, by = y;
+  for (let k = 1; k < P_.length; k++) {
+    const ax = P_[k - 1][0] + folga, ay = P_[k - 1][1] + folga * .5, ex = P_[k][0] + folga - ax, ey = P_[k][1] + folga * .5 - ay;
+    const t = Math.max(0, Math.min(1, ((hn - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey)));
+    const px = ax + ex * t, py = ay + ey * t, d = (hn - px) ** 2 + (y - py) ** 2;
+    if (d < melhor) { melhor = d; bh = px; by = py; }
+  }
+  const q = bh * F / (h || 1e-6);
+  fora[0] = h < 1e-6 ? bh * F : x * q; fora[1] = by; fora[2] = golaZ(by) + zz * q * ez;
+  return true;
+}
+
+// ---------- colisão no espaço da cabeça (cabeça + capa/tronco) ----------
+function empurra(a, o, folga, tab, capa) {
   let x = a[o], y = a[o + 1], z = a[o + 2];
   const d = Math.sqrt(x * x + y * y + z * z), m = d < R * 1.3 ? R * raioPele(x / (d || 1), y / (d || 1), z / (d || 1), tab) + folga : 0;
   if (d < m) { const s = m / (d || 1e-6); x *= s; y *= s; z *= s; }
-  if (y < -0.155) {
-    const rc = raioCapa(y);
-    const h = Math.hypot(x, z);
-    if (h < rc) { const s = rc / (h || 1e-6); x *= s; z *= s; }
-  }
+  if (y < -.12 && dentroDoPano(x, y, z, capa, folga + .002)) { x = fora[0]; y = fora[1]; z = fora[2]; }
   a[o] = x; a[o + 1] = y; a[o + 2] = z;
+}
+// o meio de cada pedaço também não pode furar o pano
+function empurraMeio(a, q, capa) {
+  const b = q - 3, y = (a[q + 1] + a[b + 1]) / 2;
+  if (y > -.12) return;
+  const x = (a[q] + a[b]) / 2, z = (a[q + 2] + a[b + 2]) / 2;
+  if (!dentroDoPano(x, y, z, capa, .002)) return;
+  a[q] += (fora[0] - x) * 1.6; a[q + 1] += (fora[1] - y) * 1.6; a[q + 2] += (fora[2] - z) * 1.6;
 }
 
 // ---------- fios presos na cabeça ----------
 export class Cabelo {
   // fios: [{n:[x,y,z], len, grupo, groom:[x,y,z], lift, cor:[r,g,b], larg}]
   constructor(fios, tab) {
-    this.tab = tab;
+    this.tab = tab; this.capa = false;
     const N = this.N = fios.length;
     this.raiz = new Float32Array(N * 3); this.nor = new Float32Array(N * 3);
     this.groom = new Float32Array(N * 3); this.lift = new Float32Array(N);
@@ -151,15 +188,26 @@ export class Cabelo {
       m = Math.hypot(sx, sy, sz) || 1;
       a[q] = a[b] + sx / m * seg; a[q + 1] = a[b + 1] + sy / m * seg; a[q + 2] = a[b + 2] + sz / m * seg;
       const livreX = a[q], livreY = a[q + 1], livreZ = a[q + 2];
-      empurra(a, q, 0.0015 + 0.004 * (j / P) * Math.min(1, L / 0.03));
+      empurra(a, q, 0.0015 + 0.004 * (j / P) * Math.min(1, L / 0.03), this.tab, this.capa);
       // cabelo comprido não cai na frente do rosto: abre para os lados
       if (this.grupo[i] === GRUPO.CABELO && L > 0.07 && !gel && a[q + 2] > 0.045 && a[q + 1] < 0.05 && a[q + 1] > -0.2 && Math.abs(a[q]) < 0.092)
         a[q] = (this.raiz[i3] < 0 ? -1 : 1) * (0.092 + 0.012 * Math.sin(this.fase[i]));
       const bateu = a[q] !== livreX || a[q + 1] !== livreY || a[q + 2] !== livreZ;
       const ex = a[q] - a[b], ey = a[q + 1] - a[b + 1], ez = a[q + 2] - a[b + 2], e = Math.hypot(ex, ey, ez) || 1;
       a[q] = a[b] + ex / e * seg; a[q + 1] = a[b + 1] + ey / e * seg; a[q + 2] = a[b + 2] + ez / e * seg;
-      empurra(a, q, 0.0008, this.tab);
+      empurra(a, q, 0.0008, this.tab, this.capa);
+      empurraMeio(a, q, this.capa);
       if (bateu) { dx = ex / e; dy = ey / e; dz = ez / e; }
+    }
+  }
+  // vestiu ou tirou a capa: os fios se acomodam por cima da nova forma
+  usaCapa(v) {
+    if (this.capa === v) return;
+    this.capa = v;
+    for (let i = 0; i < this.N; i++) if (this.len[i] > .02) {
+      this.forma(i);
+      const o = i * P * 3; this.cur.set(this.alvo.subarray(o, o + P * 3), o); this.prev.set(this.alvo.subarray(o, o + P * 3), o);
+      this.desenha(i);
     }
   }
   // define os comprimentos de uma vez (usado nas fotos do caderno)
@@ -249,7 +297,8 @@ export class Cabelo {
         if (L > 0.02) c[q + 1] -= 0.0006;
         const b = q - 3, dx = c[q] - c[b], dy = c[q + 1] - c[b + 1], dz = c[q + 2] - c[b + 2], d = Math.hypot(dx, dy, dz) || 1;
         c[q] = c[b] + dx / d * seg; c[q + 1] = c[b + 1] + dy / d * seg; c[q + 2] = c[b + 2] + dz / d * seg;
-        empurra(c, q, 0.0008, this.tab);
+        empurra(c, q, 0.0008, this.tab, this.capa);
+        empurraMeio(c, q, this.capa);
         mov = Math.max(mov, Math.abs(c[q] - p[q]) + Math.abs(c[q + 1] - p[q + 1]) + Math.abs(c[q + 2] - p[q + 2]));
       }
       this.desenha(i);
@@ -320,19 +369,14 @@ export class Soltos {
         if (col) {
           const dx = c[q] - col.x, dy = c[q + 1] - col.y, dz = c[q + 2] - col.z, d = Math.hypot(dx, dy, dz);
           if (d < R + 0.002) { const s = (R + 0.002) / (d || 1e-6); c[q] = col.x + dx * s; c[q + 1] = col.y + dy * s; c[q + 2] = col.z + dz * s; toca = 1; }
-          // ombros e colo: os fios podem pousar em cima
-          else if (!col.capa && dy < -0.19 && dy > -0.235 && Math.abs(dx) < 0.27 && Math.abs(dz) < 0.11) { c[q + 1] = col.y - 0.19; toca = 2; }
           else if (c[q + 1] < 0.695 && c[q + 1] > 0.63 && Math.abs(dx) < 0.17 && dz < 0 && dz > -0.34) { c[q + 1] = 0.695; toca = 2; }
-          else if (dy < -0.155 && dy > -0.66) {
-            const rc = col.capa ? raioCapa(dy) : (dy > -0.62 ? 0.13 : 0);
-            const h = Math.hypot(dx, dz);
-            if (h < rc && h > rc - 0.06) { c[q] = col.x + dx / h * rc; c[q + 2] = col.z + dz / h * rc; toca = 2; }
-          }
+          // o cliente está virado para o espelho: x e z do mundo são o contrário dos da cabeça
+          else if (dy < -.12 && dentroDoPano(-dx, dy, -dz, col.capa, .003)) { c[q] = col.x - fora[0]; c[q + 1] = col.y + fora[1]; c[q + 2] = col.z - fora[2]; toca = 2; }
         }
         if (c[q + 1] < 0.003) { c[q + 1] = 0.003; toca = 3; }
         if (toca) {
           onde = toca;
-          const at = toca === 3 ? 0.5 : (toca === 1 ? 0.55 : (i % 3 ? 0.22 : 0.75));
+          const at = toca === 3 ? 0.5 : toca === 1 ? 0.55 : !col.capa ? (i % 3 ? 0.22 : 0.75) : (i % 11 ? 0.04 : 0.8);   // no pano liso quase tudo escorrega
           p[q] += (c[q] - p[q]) * at; p[q + 1] += (c[q + 1] - p[q + 1]) * at; p[q + 2] += (c[q + 2] - p[q + 2]) * at;
         }
         mov = Math.max(mov, Math.abs(c[q] - p[q]) + Math.abs(c[q + 1] - p[q + 1]) + Math.abs(c[q + 2] - p[q + 2]));
@@ -365,6 +409,25 @@ export class Soltos {
   noCliente() { let a = 0, b = 0; for (let i = 0; i < this.max; i++) if (this.estado[i] === 2) { if (this.onde[i] === 1) a++; else if (this.onde[i] === 2) b++; } return { cabeca: a, roupa: b }; }
   soltaDoCliente() { for (let i = 0; i < this.max; i++) if (this.estado[i] && this.onde[i] !== 3) this.acorda(i, 0, 0, 0); }
   remove(i) { this.estado[i] = 0; this.vivos.delete(i); const v = i * PF * 2; this.f.lado.fill(0, v, v + PF * 2); this.sujo = true; }
+  // a vassoura empurra o que está no chão: (fx, fz) é o sentido do movimento, `meia` a meia largura
+  vassourada(cx, cz, fx, fz, meia) {
+    let n = 0;
+    for (let i = 0; i < this.max; i++) {
+      if (!this.estado[i]) continue;
+      const o = i * PF * 3, m = o + 6;
+      if (this.c[m + 1] > 0.05) continue;
+      const dx = this.c[m] - cx, dz = this.c[m + 2] - cz, lado = -dx * fz + dz * fx, frente = dx * fx + dz * fz;
+      if (Math.abs(lado) > meia || frente < -0.1 || frente > 0.05) continue;
+      // vai para a frente das cerdas, juntando um montinho
+      const anda = 0.05 - frente + Math.random() * 0.025, torce = (Math.random() - .5) * 0.006;
+      for (let k = 0; k < PF; k++) {
+        const q = o + k * 3, x = fx * anda - fz * torce, z = fz * anda + fx * torce;
+        this.c[q] += x; this.p[q] += x; this.c[q + 2] += z; this.p[q + 2] += z;
+      }
+      escreve(this.f, i, PF, this.c, o, this.larg[i]); this.sujo = true; n++;
+    }
+    return n;
+  }
   varrer(pt, raio) {
     let n = 0;
     for (let i = 0; i < this.max; i++) {

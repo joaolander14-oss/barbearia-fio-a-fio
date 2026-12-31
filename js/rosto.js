@@ -29,7 +29,7 @@ for (let i = 0; i < nv; i++) uvs.push(U[i], Vv[i]);
 const dobrados = new Map(), pele = [], cilios = [];
 for (let t = 0; t < nt; t++) {
   const v = [TRI[t * 3], TRI[t * 3 + 1], TRI[t * 3 + 2]];
-  if (v.every(i => BASE[i * 3 + 1] < -.19)) continue;
+  if (v.every(i => BASE[i * 3 + 1] < -.188)) continue;
   if (Math.max(U[v[0]], U[v[1]], U[v[2]]) - Math.min(U[v[0]], U[v[1]], U[v[2]]) > .5) {
     for (let k = 0; k < 3; k++) if (U[v[k]] < .25) {
       const i = v[k];
@@ -93,9 +93,15 @@ export function naPele(n, r0, fora = 0, tab) {
 }
 
 // ---------- o rosto de cada um ----------
-function normal() { return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(Math.PI * 2 * Math.random()); }
-export const sorteiaRosto = () => Array.from({ length: nm }, (_, i) => clamp(normal() * (i < 12 ? 1.15 : .85), -2.4, 2.4));
+// nm rostos base, ordenados do mais delicado ao mais pesado; um segundo rosto entra de leve para variar
+export const ROSTOS = nm;
+export function sorteiaRosto(delicado) {
+  const de = delicado === undefined ? 0 : delicado ? 0 : Math.round(nm * .3), ate = delicado ? Math.round(nm * .6) : nm;
+  const um = () => de + Math.floor(Math.random() * (ate - de));
+  return { a: um(), b: um(), t: Math.random() * .22 };
+}
 
+const mistura = (a, b, t) => a + (b - a) * t;
 const ponto = (p, k) => new THREE.Vector3(p[lm[k] * 3], p[lm[k] * 3 + 1], p[lm[k] * 3 + 2]);
 // empurrão localizado, para marcar sexo e idade
 function infla(p, centro, raioB, fn) {
@@ -108,8 +114,8 @@ function infla(p, centro, raioB, fn) {
   }
 }
 function posicoes(pf) {
-  const p = Float32Array.from(BASE), w = pf.rosto;
-  for (let m = 0; m < nm; m++) { const k = w[m] * ESC[m]; for (let i = 0, o = m * nv * 3; i < nv * 3; i++) p[i] += MODOS[o + i] * k; }
+  const p = Float32Array.from(BASE), { a, b, t } = pf.rosto;
+  for (const [m, q] of [[a, 1 - t], [b, t]]) { const k = q * ESC[m]; for (let i = 0, o = m * nv * 3; i < nv * 3; i++) p[i] += MODOS[o + i] * k; }
   const ponta = ponto(p, 30), queixo = ponto(p, 8);
   if (pf.mulher || pf.menino) {
     infla(p, ponta, .022, (v, k) => { v.z -= (pf.menino ? .006 : .0035) * k; v.x *= 1 - .12 * k; });
@@ -123,13 +129,22 @@ function posicoes(pf) {
     for (const s of [51, 57]) infla(p, ponto(p, s), .012, (v, k) => { v.z -= .0016 * k; });                       // lábios finos
     infla(p, ponta, .018, (v, k) => { v.y -= .0022 * k; v.x *= 1 + .08 * k; });                                   // nariz
   }
-  // o pé do pescoço afina para entrar na gola
+  // abaixo do queixo o pescoço desce na largura do seu ponto mais fino, sem abrir para os ombros
+  const N = 48, fino = new Float32Array(N).fill(.09), setor = i => ((Math.atan2(p[i], p[i + 2] + .015) / (2 * Math.PI) + 1) % 1) * N;
+  for (let i = 0; i < nv * 3; i += 3) {
+    if (PARTE[i / 3] || p[i + 1] > -.115 || p[i + 1] < -.165) continue;
+    const k = Math.floor(setor(i)) % N, r = Math.hypot(p[i], p[i + 2] + .015);
+    if (r < fino[k] && r > .045) fino[k] = r;
+  }
+  for (let v = 0; v < 6; v++) { const a = fino.slice(); for (let k = 0; k < N; k++) fino[k] = (a[(k + N - 1) % N] + 2 * a[k] + a[(k + 1) % N]) / 4; }
   for (let i = 0; i < nv * 3; i += 3) {
     const y = p[i + 1];
-    if (y > -.115) continue;
-    const x = p[i], z = p[i + 2] + .012, r = Math.hypot(x, z), t = suave(-.115, -.163, y);
-    if (r > .056) { const k = (r + (.056 - r) * t) / r; p[i] = x * k; p[i + 2] = z * k - .012; }
-    if (y < -.175) p[i + 1] = -.175 + (y + .175) * .1;
+    if (y > -.11) continue;
+    const x = p[i], z = p[i + 2] + .015, r = Math.hypot(x, z), a = setor(i), k = Math.floor(a), t = a - k;
+    const alvo = mistura(fino[k % N], fino[(k + 1) % N], t), frente = Math.max(0, z / (r || 1));
+    // atrás começa logo; na frente só abaixo do queixo
+    const q = suave(-.11 - .028 * frente, -.14 - .022 * frente, y);
+    if (r > alvo) { const f = 1 + (alvo / r - 1) * q; p[i] = x * f; p[i + 2] = z * f - .015; }
   }
   return p;
 }
@@ -237,7 +252,7 @@ function dentroLabios(p) {
 
 // monta a cabeça de um perfil
 export function criaCabeca(pf) {
-  pf.rosto ||= sorteiaRosto();
+  pf.rosto ||= sorteiaRosto(pf.mulher || pf.menino);
   const p = posicoes(pf), n = normaisDe(p), tab = fazTabela(p);
   const olhos = CAB.olhos.map((c0, o) => {
     const c = new THREE.Vector3(...c0), d = new THREE.Vector3(), a = o ? 42 : 36;

@@ -315,10 +315,21 @@ export function montarSalao(cena) {
   });
   for (let i = 0; i < 3; i++) fofa(.3 - i * .012, .026, .22, .012, mat(i === 1 ? '#c9d8d4' : '#e8dcc0', { roughness: 1 }), -.75, .589 + i * .025, -1.3, g);
 
-  // vassoura encostada
-  const vass = new THREE.Group(); vass.position.set(-2.8, 0, -1.2); g.add(vass);
-  cil(.015, .015, 1.25, mat('#8a5a38'), 0, .75, 0, vass); caixa(.28, .14, .06, mat('#c9a23f'), 0, .09, 0, vass);
-  vass.rotation.z = -.08;
+  // vassoura de palha: a origem é o pé das cerdas, o cabo sobe no eixo Y
+  const vass = new THREE.Group(); g.add(vass);
+  const palha = mat('#c9a23f', { roughness: .95 }), madeiraV = mat('#8a5a38', { roughness: .55 });
+  cil(.015, .016, 1.27, madeiraV, 0, .77, 0, vass, 14); peca(new THREE.SphereGeometry(.019, 12, 8), madeiraV, 0, 1.41, 0, vass);
+  caixa(.4, .055, .075, madeiraV, 0, .12, 0, vass); caixa(.41, .012, .082, mat('#b3342c'), 0, .09, 0, vass);
+  for (let i = 0; i < 44; i++) for (let k = 0; k < 4; k++) {
+    const x = -.192 + i * .0089, z = -.027 + k * .018;
+    const c = cil(.0022, .0032, .095, palha, x * 1.03, .045, z * 1.3, vass, 4); c.rotation.set(-z * 3.2 + (Math.random() - .5) * .14, 0, x * .45 + (Math.random() - .5) * .14); c.castShadow = false;
+  }
+  // pá de lixo no chão: o cabelo empurrado para cima dela é recolhido
+  const pa = new THREE.Group(); pa.position.set(-2.25, 0, .55); g.add(pa);
+  const lata = mat('#7d868e', { metalness: .7, roughness: .4 });
+  caixa(.46, .006, .42, lata, 0, .004, 0, pa);
+  caixa(.012, .1, .42, lata, -.23, .05, 0, pa); for (const s_ of [-1, 1]) caixa(.46, .07, .012, lata, 0, .035, s_ * .21, pa);
+  cil(.011, .011, .7, lata, -.24, .42, 0, pa, 10); caixa(.035, .03, .16, mat('#b3342c'), -.24, .78, 0, pa);
 
   // poste de barbeiro girando na parede
   const poste = new THREE.Group(); poste.position.set(-2.9, 1.6, -.6); g.add(poste);
@@ -359,7 +370,7 @@ export function montarSalao(cena) {
     const h = bancada.find(i => i.item === 'ventilador')?.modelo.getObjectByName('helice');
     if (h && ventando) h.rotation.z += .7;
   };
-  return { gavetas, bancada, anima, espelho: criarEspelho(cena) };
+  return { gavetas, bancada, anima, vassoura: vass, pa, espelho: criarEspelho(cena) };
 }
 
 // ---------- espelho de verdade (câmera virtual refletida) ----------
