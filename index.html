@@ -47,6 +47,10 @@
   #tintas { display: none; position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); gap: 4px; }
   #tintas button { width: 30px; height: 30px; border: 2px solid #3a2615; }
   #tintas button.on { border-color: #fff; transform: scale(1.2); }
+  #tipos { display: none; position: fixed; bottom: 104px; left: 50%; transform: translateX(-50%); gap: 4px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 94vw; }
+  #tipos button { font: inherit; font-size: 12px; padding: 4px 9px; border: 1px solid #f6e8cd66; border-radius: 6px; background: #140e0acc; color: #f6e8cd; cursor: pointer; }
+  #tipos button.on { background: #f6e8cd; color: #2a1a0c; border-color: #fff; }
+  #tipos small { flex-basis: 100%; text-align: center; font-size: 11px; color: #f6e8cd; text-shadow: 0 1px 3px #000; }
   #progresso { display: none; position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); width: 240px; height: 10px; background: #0008; border: 1px solid #f6e8cd; border-radius: 6px; overflow: hidden; }
   #progresso i { display: block; height: 100%; background: #ffd27a; }
   #teclas { position: fixed; bottom: 8px; left: 8px; right: 8px; text-align: center; font-size: 13px; text-shadow: 0 1px 3px #000; pointer-events: none; }
@@ -76,7 +80,7 @@
   @media (max-width: 1000px) {
     #retrato:not(.grande) { width: 160px; } #pedido { font-size: 12px; } #pedido span { font-size: 15px; }
     #balao { left: 10px; right: 186px; top: 64px; transform: none; max-width: none; min-width: 0; font-size: 14px; }
-    #naMao span { display: none; } #naMao { bottom: 50px; } #tintas, #progresso { bottom: 96px; } #dica { bottom: 130px; }
+    #naMao span { display: none; } #naMao { bottom: 50px; } #tintas, #progresso { bottom: 96px; } #dica { bottom: 130px; } #tipos { bottom: 150px; }
   }
   #capas { display: none; position: fixed; inset: 0; background: #000a; align-items: center; justify-content: center; z-index: 5; }
   #capas .folha { width: min(860px, 96vw); height: auto; max-height: 92vh; overflow-y: auto; }
@@ -106,6 +110,7 @@
 <div id="escolhas"></div>
 <div id="naMao" class="painel"></div>
 <div id="tintas"></div>
+<div id="tipos"></div>
 <div id="progresso"><i></i></div>
 <div id="dica"></div>
 <div id="aviso"></div>

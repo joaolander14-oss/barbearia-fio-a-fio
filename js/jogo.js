@@ -12,6 +12,8 @@ import { CONVERSAS, PAPO, ERRO, PESSOAL, AO_USAR, NOTAS, DESPEDIDA, BANCO, PEDID
 import { CORTANDO, ESPERA, IRRITADO, NERVOSO } from './falas.js';
 import { dizer, calar, falando, temVoz, alternaVoz } from './voz.js';
 import { regiao, quantoIrrita, nivel } from './raiva.js';
+import { TIPOS, modeloTipo } from './tipos.js';
+import { PEGADAS, MAO_TESOURA, pegaCilindro, pegaLivre } from './pegada.js';
 
 const $ = s => document.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -79,21 +81,53 @@ function penteNaMaquina() {
 function atualizaBancada() {
   for (const it of salao.bancada) it.modelo.visible = it.pente !== undefined ? !(ferr === 'maquina' && it.pente === pente && pente > 0) : it.item !== ferr;
 }
+// itens que ficam em pé na mão (frascos, potes, secador...); os outros apontam a ponta para a cabeça
+const EM_PE = ['spray', 'alcool', 'gel', 'tinta', 'tonico', 'locao', 'talco', 'pomada', 'descolorante', 'gola', 'cafe', 'toalha', 'esponja', 'espelhoMao', 'secador'];
+const ESCALA = { spray: .72, alcool: .72, secador: .72, maquina: .8, acabamento: .8, toalha: .45, cafe: .6, talco: .55, locao: .55, espelhoMao: .6, gola: .6, medidor: .8 };
+let maoFerr = null;
+const escolha = JSON.parse(localStorage.getItem('fioafio2_tipos') || '{}');
+const tipo = () => TIPOS[ferr]?.[escolha[ferr] || 0] || {};
+function trocaTipo(i) {
+  const lista = TIPOS[ferr];
+  if (!lista) return;
+  escolha[ferr] = (i + lista.length) % lista.length;
+  localStorage.setItem('fioafio2_tipos', JSON.stringify(escolha));
+  trocaFerramenta(ferr); som.clique();
+  aviso(`${NOMES[ferr]} · ${tipo().nome}: ${tipo().dica}`, 4);
+}
+// o tamanho da área de corte acompanha o tipo
+function medidas() {
+  const t = tipo(), l = t.l || 1;
+  if (LINHA_BASE[ferr]) LINHA[ferr] = [LINHA_BASE[ferr][0] * l, LINHA_BASE[ferr][1]];
+  if (ferr === 'secador') CIRCULO.secador = .062 * (t.raio || 1);
+}
+function empunha(id) {
+  const t = tipo(), s = modeloMao.scale.x;
+  if (id === 'tesoura' || id === 'desbaste') return pegaLivre(MAO_TESOURA);
+  const p = { ...PEGADAS[id] };
+  if (!p.C) return criaMaoModelo(.9, -1);
+  p.C = [...p.C];
+  if (t.pega) {
+    if (t.pega.eixoZ) { p.C = [0, 0, t.pega.z]; p.A = [0, 0, -1]; p.N = [1, .3, 0]; p.punho = [.3, .1, 1]; }
+    else { if (t.pega.x !== undefined) p.C[0] = t.pega.x; if (t.pega.z !== undefined) p.C[2] = t.pega.z; }
+    p.r = t.pega.r;
+  }
+  return pegaCilindro({ ...p, C: p.C.map(v => v * s), r: p.r * s });
+}
 function trocaFerramenta(id) {
   paraUso();
   ferr = id;
+  medidas();
   maoDir.clear();
-  modeloMao = modeloFerramenta(id); maoDir.add(modeloMao);
-  if (id === 'spray' || id === 'alcool' || id === 'secador') modeloMao.scale.setScalar(.72);
-  if (id === 'maquina' || id === 'acabamento') modeloMao.scale.setScalar(.8);
+  modeloMao = modeloTipo(id, TIPOS[id] ? tipo() : null, modeloFerramenta(id)); maoDir.add(modeloMao);
   // na mão vai só a peça usada, pequena o bastante para não tampar o rosto
-  if (id === 'presilha') modeloMao.children.forEach((c, i) => c.visible = i === 1);
+  if (id === 'presilha') modeloMao.children[0].children.forEach((c, i) => c.visible = i === 1);
   if (id === 'espuma') { const pincel = modeloMao.children[0].children.at(-1); maoDir.clear(); pincel.position.set(0, 0, 0); pincel.rotation.set(-Math.PI / 2, 0, 0); maoDir.add(pincel); modeloMao = pincel; }
-  const menor = { toalha: .45, cafe: .6, talco: .55, locao: .55, espelhoMao: .6, gola: .6, medidor: .8 }[id];
-  if (menor) modeloMao.scale.setScalar(menor);
+  if (ESCALA[id]) modeloMao.scale.setScalar(ESCALA[id]);
+  if (id === 'espelhoMao') { modeloMao.rotation.order = 'YXZ'; modeloMao.rotation.set(Math.PI / 2, Math.PI - .9, 0); }
   if (id === 'maquina') penteNaMaquina();
-  const m = criaMaoModelo(.9, -1);
-  m.position.set(.004, -.028, .052); m.rotation.set(.15, .9, -.35); maoDir.add(m);
+  maoFerr = empunha(id); maoDir.add(maoFerr);
+  maoDir.userData.ferr = null;
   atualizaBancada(); hud();
 }
 // pente de orelha: só perto da orelha do lado dele, mais curto junto dela
@@ -258,7 +292,7 @@ function mexeRaiva(v) {
 }
 // a ferramenta encostada num ponto da cabeça
 function irrita(local, dt) {
-  const reg = regiao(local), q = quantoIrrita(reg, ferr);
+  const reg = regiao(local), q = quantoIrrita(reg, ferr) * (tipo().irrita ?? 1);
   if (!q) return;
   atual.calmaria = 0; atual.onde = `${reg} · ${NOMES[ferr].toLowerCase()}`;
   mexeRaiva(q * dt);
@@ -362,7 +396,7 @@ function tesourada(x, y, hit, parte) {
   const camLocal = cli.cabeca.worldToLocal(camera.position.clone()).normalize();
   const limite = (hit ? hit.dist : camera.position.distanceTo(cabecaPos())) + .06;
   // a lâmina na tela: um segmento de reta
-  const meia = LINHA.tesoura[0] * H / (Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(cabecaPos()) || 1);
+  const meia = LINHA[ferr][0] * H / (Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(cabecaPos()) || 1);
   const lx = Math.cos(giro) * meia, ly = -Math.sin(giro) * meia, x0 = x - lx, y0 = y - ly, rx = lx * 2, ry = ly * 2, folga = 4;
   const aPonto = (px, py, ax, ay, dx, dy) => { const k = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); return [Math.hypot(ax + dx * k - px, ay + dy * k - py), k]; };
   const sx = new Float32Array(P), sy = new Float32Array(P), sw = new Float32Array(P);
@@ -411,7 +445,8 @@ function retorno(dt) {
 
 // ---------- marcação: onde cada item vai agir ----------
 // linha: [meio comprimento, meia largura] em metros; círculo: raio
-const LINHA = { maquina: [.023, .006], acabamento: [.011, .0028], tesoura: [.022, .0022], desbaste: [.022, .0022], navalha: [.019, .0032], pente: [.031, .007], chapinha: [.022, .006], babyliss: [.02, .007], escova: [.027, .012] };
+const LINHA_BASE = { maquina: [.023, .006], acabamento: [.011, .0028], tesoura: [.022, .0022], desbaste: [.022, .0022], navalha: [.019, .0032], pente: [.031, .007], chapinha: [.022, .006], babyliss: [.02, .007], escova: [.027, .012] };
+const LINHA = structuredClone(LINHA_BASE);
 const CIRCULO = { spray: .062, alcool: .062, secador: .062, tonico: .026, gel: .021, tinta: .022, pomada: .022, esponja: .026, descolorante: .021, presilha: .039, medidor: .016, espuma: .02, locao: .032, talco: .045, espanador: .05, toalha: .062, espelhoMao: .014, cafe: .014 };
 const ATRAVESSADA = ['maquina', 'acabamento', 'pente'];   // a lâmina fica de través no cabo
 let giro = 0;                                             // ângulo da linha na tela (tecla Q)
@@ -490,18 +525,22 @@ function usa(dt) {
   if (hit) irrita(hit.local, dt);
   relogioUso -= dt;
   if (ferr === 'tesoura' || ferr === 'desbaste') {
-    if (relogioUso <= 0) { relogioUso = .11; som.tesoura(); tesourada(mouse.x, mouse.y, hit, ferr === 'desbaste' ? .3 : 1); }
+    if (relogioUso <= 0) { relogioUso = .11; som.tesoura(); tesourada(mouse.x, mouse.y, hit, ferr === 'desbaste' ? tipo().parte || .3 : 1); }
   } else if (ferr === 'maquina' || ferr === 'acabamento') {
     motor(ferr, true);
     if (hit && ferr === 'maquina' && PENTES[pente].orelha) raspaOrelha(hit, PENTES[pente].orelha);
     else if (hit) raspa(hit, ferr === 'maquina' ? .2 : .05, ferr === 'maquina' ? PENTES[pente].mm : .5, ferr === 'maquina' ? .85 : 1);
+  } else if (ferr === 'navalha' && tipo().desbaste) {
+    if (relogioUso <= 0) { relogioUso = .14; if (tesourada(mouse.x, mouse.y, hit, .22)) som.navalha(); }
   } else if (ferr === 'navalha') {
     if (hit) {
+      const eletrica = !!tipo().mm;
       const rosto = hit.local.z > .05 && hit.local.y < -.25;
-      const macio = !rosto || atual.amaciou || temEspuma(hit.local, .18);
-      const n = raspa(hit, .1, 0, macio ? .9 : .35);
-      if (rosto) tiraEspuma(hit.local);
-      if (n && relogioUso <= 0) { relogioUso = .12; som.navalha(); }
+      const macio = eletrica || !rosto || atual.amaciou || temEspuma(hit.local, .18);
+      const n = raspa(hit, .1, tipo().mm || 0, (macio ? .9 : .35) * (tipo().p || 1));
+      if (rosto && !eletrica) tiraEspuma(hit.local);
+      if (eletrica) motor('acabamento', true);
+      if (!eletrica && n && relogioUso <= 0) { relogioUso = .12; som.navalha(); }
       if (n && !macio && (atual.irrita += dt) > .5 && !atual.irritado) { mexeRaiva(12); atual.irritado = true; atual.locao = false; atual.cli.humor(-1); balao('Ai! Raspar a seco arde! Passa espuma ou toalha quente.', true); }
     }
   } else if (ferr === 'pente') {
@@ -513,7 +552,8 @@ function usa(dt) {
         noMarca(hit.local, i => {
           const i3 = i * 3, n = [h.nor[i3], h.nor[i3 + 1], h.nor[i3 + 2]];
           const k = t.x * n[0] + t.y * n[1] + t.z * n[2];
-          const gx = h.groom[i3] * .65 + (t.x - n[0] * k) * .35, gy = h.groom[i3 + 1] * .65 + (t.y - n[1] * k) * .35, gz = h.groom[i3 + 2] * .65 + (t.z - n[2] * k) * .35;
+          const f = .35 * (tipo().forca || 1), gx = h.groom[i3] * (1 - f) + (t.x - n[0] * k) * f, gy = h.groom[i3 + 1] * (1 - f) + (t.y - n[1] * k) * f, gz = h.groom[i3 + 2] * (1 - f) + (t.z - n[2] * k) * f;
+          if (tipo().forca) h.lift[i] = Math.min(.8, h.lift[i] + dt * 1.2);
           const m = Math.hypot(gx, gy, gz) || 1;
           h.groom[i3] = gx / m; h.groom[i3 + 1] = gy / m; h.groom[i3 + 2] = gz / m;
           h.mudouForma(i);
@@ -554,7 +594,7 @@ function usa(dt) {
     const d = raio.ray.direction;
     if (hit) {
       const dl = cli.cabeca.worldToLocal(cli.cabeca.getWorldPosition(V()).add(d));
-      noPincel(hit.local, .5, i => {
+      noPincel(hit.local, .5 * (tipo().raio || 1), i => {
         h.sopra(i, dl.x * .0016, dl.y * .0016 + .0004, dl.z * .0016);
         if (h.molhado[i] > 0) { h.molhado[i] = Math.max(0, h.molhado[i] - dt * .8); h.pinta(i); h.forma(i); }
       });
@@ -792,6 +832,38 @@ function seguraVassoura(dt) {
 // ---------- mãos em cena ----------
 const tmp = V(), tmp2 = V();
 const naTela = (x, y, z) => V(x * Math.min(1.3, camera.aspect), y, z).applyMatrix4(camera.matrixWorld);
+// a mão de verdade nunca fica parada: respiração, tremor fino, pulso que gira com o movimento
+let relogioMao = 0;
+const antesMao = V(), velMao = V();
+const onda = (t, a, b, c) => Math.sin(t * a) * .55 + Math.sin(t * b + 1.7) * .3 + Math.sin(t * c + 4.1) * .15;
+function mexeMao(dt) {
+  relogioMao += dt;
+  const t = relogioMao, nervoso = atual ? clamp((atual.raiva - 40) / 60, 0, 1) : 0;
+  const forca = 1 + nervoso * 2.2 + (usando ? .5 : 0);
+  // tremor fino (8 a 12 vezes por segundo) e o balanço lento da respiração
+  maoDir.position.x += onda(t, 61, 47, 73) * .00045 * forca + Math.sin(t * 1.3) * .0009;
+  maoDir.position.y += onda(t, 53, 67, 41) * .00045 * forca + Math.sin(t * 1.9) * .0016;
+  // para onde a mão está indo, na visão do barbeiro: o pulso deita para o lado do movimento
+  const agora = camera.worldToLocal(maoDir.position.clone());
+  const v = agora.clone().sub(antesMao).divideScalar(Math.max(dt, .008));
+  antesMao.copy(agora);
+  if (v.length() < 3) velMao.lerp(v, Math.min(1, dt * 9));
+  let rx = onda(t, 9, 14, 23) * .012 * forca + clamp(velMao.y * .7, -.3, .3) + Math.sin(t * 1.1) * .02;
+  let ry = onda(t, 11, 17, 29) * .012 * forca - clamp(velMao.x * .55, -.3, .3);
+  let rz = Math.sin(t * .8) * .05 + onda(t, 57, 43, 31) * .008 * forca - clamp(velMao.x * .9, -.45, .45);
+  if (usando) {
+    if (ferr === 'tesoura' || ferr === 'desbaste') { rz += Math.sin(t * 11) * .07; rx += Math.sin(t * 22) * .025; }
+    else if (ferr === 'navalha' && !tipo().mm) rx += Math.sin(t * 10) * .16;            // raspadas curtas, só o pulso
+    else if (ferr === 'pente' || ferr === 'escova') { rx += Math.sin(t * 7) * .12; rz += Math.sin(t * 3.5) * .08; }
+    else if (ferr === 'spray' || ferr === 'alcool') { const q = Math.max(0, Math.sin(t * 31)); rx += q * .06; maoDir.position.y += q * .0012; }
+    else if (ferr === 'secador') { ry += Math.sin(t * 4.2) * .22; rz += Math.sin(t * 5.5) * .07; }
+    else if (ferr === 'maquina' || ferr === 'acabamento' || tipo().mm) { rz += Math.sin(t * 190) * .012; maoDir.position.y += Math.sin(t * 205) * .0004; }
+    else if (EM_PE.includes(ferr)) rz += Math.sin(t * 8) * .09;
+    else { rz += Math.sin(t * 6) * .1; ry += Math.cos(t * 6) * .08; }
+  }
+  maoDir.rotateX(rx); maoDir.rotateY(ry); maoDir.rotateZ(rz);
+  if (maoEsq.visible) { maoEsq.position.y += Math.sin(t * 1.9 + 2) * .0006 + onda(t, 49, 59, 37) * .0002 * forca; maoEsq.rotateZ(onda(t, 8, 13, 19) * .006 * forca); }
+}
 function posicionaMaos(dt = .016) {
   maoDir.visible = maoEsq.visible = bracoDir.visible = bracoEsq.visible = marca.visible = false;
   if (modeloMao) modeloMao.visible = true;
@@ -807,7 +879,7 @@ function posicionaMaos(dt = .016) {
     const p = hit ? hit.ponto.clone().addScaledVector(d, -longe - (usando ? 0 : .025))
       : raio.ray.origin.clone().addScaledVector(d, camera.position.distanceTo(cabecaPos()) - .08);
     const lado = V().crossVectors(d, camera.up).normalize(), cima = V().crossVectors(lado, d).normalize();
-    const ponta = PONTA[ferr], alvo = p.clone();
+    const ponta = EM_PE.includes(ferr) ? 0 : PONTA[ferr] * (tipo().escala || 1) || 0, alvo = p.clone();
     const linha = LINHA[ferr], eixo = direcaoLinha();
     let frente = d.clone().multiplyScalar(.4).addScaledVector(lado, -.82).addScaledVector(cima, .42);
     // de través: o cabo sai perpendicular à linha; ao longo: o cabo segue a linha
@@ -820,12 +892,21 @@ function posicionaMaos(dt = .016) {
     const meio = linha && !ATRAVESSADA.includes(ferr) ? linha[0] : 0;
     if (ponta) alvo.addScaledVector(frente, -ponta + meio).addScaledVector(d, longe - .006);
     else alvo.addScaledVector(lado, longe > .1 ? .07 : .02);
-    if (maoDir.userData.ferr !== ferr || maoDir.position.distanceTo(alvo) > .15) maoDir.position.copy(alvo);
-    else maoDir.position.lerp(alvo, .55);
+    const base = maoDir.userData.base ||= V();
+    if (maoDir.userData.ferr !== ferr || base.distanceTo(alvo) > .15) base.copy(alvo);
+    else base.lerp(alvo, .55);
+    maoDir.position.copy(base);
     maoDir.userData.ferr = ferr;
-    maoDir.up.copy(d).negate();
-    maoDir.lookAt(maoDir.position.clone().sub(frente));
-    if (ferr === 'navalha') maoDir.rotateZ(Math.PI / 2);
+    if (EM_PE.includes(ferr)) {
+      // em pé, com o bico virado para a cabeça e um pouco inclinado na hora de usar
+      const rumo = d.clone().addScaledVector(lado, -.75).normalize(), z = rumo.clone().addScaledVector(cima, -rumo.dot(cima)).normalize().negate();
+      maoDir.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(cima, z).normalize(), cima, z));
+      maoDir.rotateX(usando ? -.3 : -.08);
+    } else {
+      maoDir.up.copy(d).negate();
+      maoDir.lookAt(maoDir.position.clone().sub(frente));
+      if (ferr === 'navalha' && !tipo().mm) maoDir.rotateZ(Math.PI / 2);
+    }
     maoDir.visible = bracoDir.visible = true;
     desenhaMarca(hit, p);
     if (usando && carga > .05) maoDir.position.addScaledVector(lado, (Math.random() - .5) * .0022 * carga).addScaledVector(cima, (Math.random() - .5) * .0022 * carga);
@@ -845,7 +926,11 @@ function posicionaMaos(dt = .016) {
       bracoEsq.liga(tmp2.set(0, 0, .03).applyMatrix4(maoEsq.matrixWorld), naTela(s * .4, -.42, -.52));
     }
   }
-  if (maoDir.visible) { maoDir.updateMatrixWorld(); bracoDir.liga(tmp.set(.02, -.035, .085).applyMatrix4(maoDir.matrixWorld), naTela(.34, -.44, -.5)); }
+  if (maoDir.visible) {
+    mexeMao(dt);
+    maoDir.updateMatrixWorld();
+    bracoDir.liga(tmp.copy(maoFerr?.userData.pulso || V(.02, -.035, .085)).applyMatrix4(maoDir.matrixWorld), naTela(.34, -.44, -.5));
+  }
 }
 
 // ---------- bancada ----------
@@ -989,11 +1074,12 @@ function hud() {
   $('#naMao').style.display = estado === 'corte' && etapa === 'cortar' ? 'flex' : 'none';
   $('#naMao').innerHTML = `<b>${ferr === 'maquina' ? PENTES[pente].nome : NOMES[ferr]}</b> <span>${DICAS[ferr]}</span> <kbd>E</kbd> trocar na bancada`;
   $('#tintas').style.display = estado === 'corte' && ferr === 'tinta' ? 'flex' : 'none';
+  mostraTipos();
   [...$('#tintas').children].forEach((b, i) => b.classList.toggle('on', i === corTinta));
   const t = {
     livre: '<kbd>W A S D</kbd> anda · arraste para olhar · <kbd>E</kbd> chama ou pega a vassoura · <kbd>C</kbd> caderno de cortes · <kbd>V</kbd> voz · <kbd>M</kbd> som',
     corte: {
-      cortar: '<kbd>botão do mouse</kbd> corta · <kbd>A D</kbd> rodeia · <kbd>W S</kbd> altura · <kbd>roda</kbd> aproxima · <kbd>botão direito</kbd> gira o retrato · <kbd>R</kbd> amplia · <kbd>Q</kbd> gira a lâmina · <kbd>Z X</kbd> troca de pente · <kbd>H</kbd> guia · <kbd>segure espaço</kbd> corte pronto',
+      cortar: '<kbd>botão do mouse</kbd> corta · <kbd>A D</kbd> rodeia · <kbd>W S</kbd> altura · <kbd>roda</kbd> aproxima · <kbd>botão direito</kbd> gira o retrato · <kbd>R</kbd> amplia · <kbd>Q</kbd> gira a lâmina · <kbd>Z X</kbd> troca de pente · <kbd>T</kbd> tipo do item · <kbd>H</kbd> guia · <kbd>segure espaço</kbd> corte pronto',
       secar: '<kbd>segure o botão</kbd> sopra os fios soltos · <kbd>A D</kbd> rodeia · <kbd>espaço</kbd> está bom',
       alcool: '<kbd>botão do mouse</kbd> álcool no pezinho e na nuca · <kbd>A D</kbd> rodeia · <kbd>espaço</kbd> olhar no espelho',
     }[etapa],
@@ -1001,6 +1087,19 @@ function hud() {
     bancada: 'clique no que quiser pegar: pentes, ferramentas, caderno ou uma gaveta · <kbd>E</kbd> volta',
   }[estado] || '';
   $('#teclas').innerHTML = t;
+}
+function mostraTipos() {
+  const el = $('#tipos'), lista = estado === 'corte' && TIPOS[ferr];
+  el.style.display = lista ? 'flex' : 'none';
+  if (!lista) return;
+  if (el.dataset.ferr !== ferr) {
+    el.dataset.ferr = ferr; el.textContent = '';
+    lista.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t.nome; b.title = t.dica; b.onclick = () => trocaTipo(i); el.appendChild(b); });
+    const d = document.createElement('small'); el.appendChild(d);
+  }
+  const i = escolha[ferr] || 0;
+  el.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i));
+  el.querySelector('small').textContent = `T troca · ${lista[i].dica}`;
 }
 TINTAS.forEach((c, i) => { const b = document.createElement('button'); b.style.background = c; b.onclick = () => { corTinta = i; hud(); }; $('#tintas').appendChild(b); });
 $('#btVolta').onclick = volta;
@@ -1057,6 +1156,7 @@ addEventListener('keydown', e => {
   if (k === 'KeyM') { const l = alternaSom(); alternaVoz(l); }
   if (k === 'KeyV') aviso(alternaVoz() ? (temVoz() ? 'Voz ligada' : 'Este aparelho não tem voz em português') : 'Voz desligada', 3);
   if (k === 'KeyQ' && estado === 'corte') giraLinha();
+  if (k === 'KeyT' && estado === 'corte') trocaTipo((escolha[ferr] || 0) + 1);
   if ((k === 'KeyZ' || k === 'KeyX') && estado === 'corte' && etapa === 'cortar') setPente(clamp(pente + (k === 'KeyX' ? 1 : -1), 0, PENTES.length - 1));
   if (k === 'KeyR' && estado === 'corte') amplia();
   if (k === 'KeyE') { if (estado === 'capas') fechaCapas(); else if (estado === 'corte') abreBancada(); else if (estado === 'bancada') fechaBancada(); else if (estado === 'livre') { if (pertoDoBanco() && !trajeto) chamar(olhado()); else if (vassoura.na) { guardaVassoura(); som.clique(); } else if (pertoDaVassoura()) pegaVassoura(); } }
@@ -1226,6 +1326,7 @@ $('#btJogar').onclick = () => { iniciaSom(); $('#titulo').style.display = 'none'
 
 // acesso para testes
 window.FIO = {
+  trocaTipo, TIPOS, get mao() { return maoDir; },
   get estado() { return estado; }, get etapa() { return etapa; }, get atual() { return atual; }, get fila() { return fila; }, get jogo() { return jogo; },
   soltos, vassoura, pegaVassoura, guardaVassoura, orbita, jogador, camera, renderer, salao,
   anda(s) { for (let i = 0; i < s * 60; i++) passo(1 / 60); desenha(); },

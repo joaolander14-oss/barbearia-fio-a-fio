@@ -204,6 +204,7 @@ export class Cliente {
       membro(cotovelo.clone().lerp(pulso, .2), pulso, .033, .02, pele, cab);
       const m = criaMao(.45, -s, pele); m.scale.setScalar(1.15);
       m.position.copy(pulso).add(V3(0, -.03, .014)); m.rotation.set(-1.15, 0, s * .12); cab.add(m);
+      (this.maos ||= []).push(m);
     }
     // pernas e sapatos
     this.pernas = new THREE.Group(); cab.add(this.pernas);
@@ -276,6 +277,11 @@ export class Cliente {
   }
   // irritado: balança a cabeça; furioso: o corpo treme
   treme(t, raiva) {
+    const h = Math.max(0, (raiva - 30) / 70);
+    for (const [i, m] of (this.maos || []).entries()) {
+      m.rotation.x = -1.15 + Math.sin(t * 23 + i * 2) * .14 * h;
+      m.rotation.y = Math.sin(t * 19 + i) * .12 * h;
+    }
     const c = Math.max(0, (raiva - 45) / 55), b = Math.max(0, (raiva - 65) / 35);
     this.cabeca.rotation.y = Math.sin(t * 13) * .09 * c * (.6 + .4 * Math.sin(t * 2.3));
     this.cabeca.rotation.z = Math.sin(t * 9.5) * .022 * c;

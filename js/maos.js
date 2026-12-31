@@ -1,14 +1,14 @@
 // Mãos: palma, três falanges por dedo com nós, unhas, polegar, e antebraço com manga.
 import * as THREE from 'three';
 
-const peleBarbeiro = new THREE.MeshStandardMaterial({ color: '#b97f55', roughness: .62 });
-const unha = new THREE.MeshStandardMaterial({ color: '#d8a48c', roughness: .28 });
+export const peleBarbeiro = new THREE.MeshStandardMaterial({ color: '#b97f55', roughness: .62 });
+export const unhaMat = new THREE.MeshStandardMaterial({ color: '#d8a48c', roughness: .28 });
 const manga = new THREE.MeshStandardMaterial({ color: '#23262d', roughness: .85 });
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const EIXO = V(0, 1, 0);
 
 // falange: cilindro afilado com nó arredondado na ponta
-function osso(a, b, ra, rb, m, pai) {
+export function osso(a, b, ra, rb, m, pai) {
   const d = b.clone().sub(a), L = d.length();
   const c = new THREE.Mesh(new THREE.CylinderGeometry(rb, ra, L, 16, 2, true), m);
   c.position.copy(a).addScaledVector(d, .5); c.quaternion.setFromUnitVectors(EIXO, d.normalize()); c.castShadow = true; pai.add(c);
@@ -17,7 +17,7 @@ function osso(a, b, ra, rb, m, pai) {
 function dedo(pontos, raios, m, pai) {
   for (let i = 0; i < pontos.length - 1; i++) osso(pontos[i], pontos[i + 1], raios[i], raios[i + 1], m, pai);
   const fim = pontos[pontos.length - 1], antes = pontos[pontos.length - 2];
-  const u = new THREE.Mesh(new THREE.SphereGeometry(raios[raios.length - 1] * .82, 8, 6), unha);
+  const u = new THREE.Mesh(new THREE.SphereGeometry(raios[raios.length - 1] * .82, 8, 6), unhaMat);
   u.position.copy(fim).lerp(antes, .25); u.position.y += raios[raios.length - 1] * .68;
   u.scale.set(.8, .34, 1.25); u.lookAt(u.position.clone().add(fim.clone().sub(antes))); pai.add(u);
 }
@@ -53,7 +53,7 @@ export function antebraco(cena) {
   for (const [y, r] of [[.09, .029], [.065, .0302]]) { const barra = new THREE.Mesh(new THREE.TorusGeometry(r, .0028, 6, 24), manga); barra.position.y = y; barra.rotation.x = Math.PI / 2; barra.scale.z = 2.2; g.add(barra); }
   g.liga = (pulso, cotovelo) => {
     const d = pulso.clone().sub(cotovelo), L = d.length();
-    g.position.copy(pulso).addScaledVector(d, -.5); g.scale.set(1, L, 1);
+    g.position.copy(pulso).addScaledVector(d, -.5); g.scale.set(1.12, L, 1.12);
     g.quaternion.setFromUnitVectors(EIXO, d.normalize());
   };
   return g;
