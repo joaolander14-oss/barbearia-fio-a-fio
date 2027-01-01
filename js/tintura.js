@@ -43,7 +43,7 @@ export function notaCor(h, pedido) {
   const perto = (v, i, c) => Math.hypot(v[i * 3] - c.r, v[i * 3 + 1] - c.g, v[i * 3 + 2] - c.b) < .2;
   let n = 0, ok = 0, fora = 0, estragou = 0;
   for (let i = 0; i < h.N; i++) {
-    if (h.grupo[i] !== 0 || h.len[i] < .004) continue;
+    if (h.grupo[i] !== 0 || h.fora[i] || h.len[i] < .004) continue;
     const a = alvoDoFio(h, i, pedido.tec, cor);
     const base = natural.setRGB(h.base[i * 3], h.base[i * 3 + 1], h.base[i * 3 + 2]);
     if (a) { n++; if ((!a.raiz || perto(h.tinta, i, a.cor)) && (!a.ponta || perto(h.tintaP, i, a.cor))) ok++; }

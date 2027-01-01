@@ -144,7 +144,7 @@ export class Cabelo {
     this.len = new Float32Array(N); this.orig = new Float32Array(N);
     this.grupo = new Uint8Array(N); this.base = new Float32Array(N * 3); this.tinta = new Float32Array(N * 3); this.tintaP = new Float32Array(N * 3);
     this.larg = new Float32Array(N); this.fase = new Float32Array(N); this.onda = new Float32Array(N);
-    this.molhado = new Float32Array(N); this.gel = new Uint8Array(N);
+    this.molhado = new Float32Array(N); this.gel = new Uint8Array(N); this.fora = new Uint8Array(N);
     this.freq = new Float32Array(N); this.gravidade = new Float32Array(N); this.preso = new Uint8Array(N);
     this.cur = new Float32Array(N * P * 3); this.prev = new Float32Array(N * P * 3); this.alvo = new Float32Array(N * P * 3);
     this.ativo = new Uint8Array(N); this.lista = [];
@@ -157,7 +157,7 @@ export class Cabelo {
         this.nor[i3 + k] = s.n[k]; this.raiz[i3 + k] = s.n[k] * (R * raioPele(s.n[0], s.n[1], s.n[2], tab) - 0.0004);
         this.groom[i3 + k] = s.groom[k]; this.base[i3 + k] = this.tinta[i3 + k] = this.tintaP[i3 + k] = s.cor[k];
       }
-      this.len[i] = this.orig[i] = s.len; this.lift[i] = s.lift; this.gel[i] = s.gel || 0; this.grupo[i] = s.grupo;
+      this.len[i] = this.orig[i] = s.len; this.lift[i] = s.lift; this.gel[i] = s.gel || 0; this.grupo[i] = s.grupo; this.fora[i] = s.fora || 0;
       this.larg[i] = s.larg; this.fase[i] = Math.random() * 6.28; this.onda[i] = s.onda || 0;
       this.freq[i] = s.freq || 1.7; this.gravidade[i] = s.gravidade ?? 1;
       this.forma(i); this.cur.set(this.alvo.subarray(i * P * 3, (i + 1) * P * 3), i * P * 3);

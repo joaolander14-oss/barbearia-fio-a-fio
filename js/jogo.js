@@ -202,9 +202,11 @@ function montaPedido(pedido) {
   retrato.monta(atual);
   const extras = (pedido.barba.id !== 'manter' ? `, ${pedido.barba.nome}` : '') + (pedido.risco ? ' e um risquinho na sobrancelha' : '') + (pedido.cor ? ` e pintar: ${fraseCor(pedido.cor)}` : '');
   atual.extra = pedido.extra ?? null;
-  balao(`${sorteiaFala(PESSOAL[atual.cli.pf.nome].oi)} Quero <b>${pedido.corte.nome}</b>${extras}.${atual.extra ? ' ' + PEDIDO_EXTRA[atual.extra] : ''}`);
+  const pezinho = atual.cli.cabelo.fora.includes(1);
+  balao(`${sorteiaFala(PESSOAL[atual.cli.pf.nome].oi)} Quero <b>${pedido.corte.nome}</b>${extras}.${pezinho ? ' E faz o pezinho.' : ''}${atual.extra ? ' ' + PEDIDO_EXTRA[atual.extra] : ''}`);
   tempoBalao = 7;
   $('#pedido').innerHTML = `<b>${atual.cli.pf.nome} quer ficar assim</b><br><i>${descreveCabelo(atual.cli.pf)}</i><br><span>${pedido.corte.nome}</span><small>${pedido.corte.dica}</small>` +
+    (pezinho ? '<small><b>Pezinho:</b> nuca, costeletas e em volta das orelhas</small>' : '') +
     (atual.cli.pf.barba ? `<small>Barba: ${pedido.barba.nome}</small>` : '') + (pedido.cor ? `<small><b>Cor:</b> ${fraseCor(pedido.cor)} <span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${CORES[pedido.cor.cor][0]}"></span></small>` : '') + (pedido.risco ? '<small>Risquinho na ponta de uma sobrancelha</small>' : '') + (atual.extra ? `<small><b>Extra:</b> ${PEDIDO_EXTRA[atual.extra]}</small>` : '') + `<small>Capa preferida: ${CAPAS.find(c => c.id === atual.cli.pf.gosto).nome}</small><em>R$ ${atual.preco}</em>`;
 }
 
@@ -748,7 +750,7 @@ function medida() {
   const hit = mouse.dentro && miraCabeca(mouse.x, mouse.y);
   if (!hit) return 'Passe o medidor na cabeça';
   const h = atual.cli.cabelo; let n = 0, tem = 0, quer = 0;
-  noPincel(hit.local, .12, i => { if (h.grupo[i] !== 1) { n++; tem += h.len[i]; quer += atual.alvo[i]; } });
+  noPincel(hit.local, .12, i => { if (h.grupo[i] !== 1 && !h.fora[i]) { n++; tem += h.len[i]; quer += atual.alvo[i]; } });
   if (!n) return 'Sem fios aqui';
   tem = tem / n * 1000; quer = quer / n * 1000;
   const d = tem - quer;
@@ -1051,7 +1053,7 @@ function entrega() {
   nota >= 70 ? som.bom() : som.ruim();
   $('#resultado .corpo').innerHTML = `<h2>Nota ${nota}</h2>
     <p class="fala">“${fala}”</p>
-    <table>${['cabelo', 'desenho', 'cor', 'barba', 'sobrancelha'].filter(k => k in notas).map(k => `<tr><td>${k}</td><td>${notas[k]}</td></tr>`).join('')}
+    <table>${['cabelo', 'pezinho', 'desenho', 'cor', 'barba', 'sobrancelha'].filter(k => k in notas).map(k => `<tr><td>${k}</td><td>${notas[k]}</td></tr>`).join('')}
     ${descontos.map(d => `<tr class="menos"><td>${d[0]}</td><td>−${d[1]}</td></tr>`).join('')}
     ${gorjeta ? `<tr><td>Gorjeta do bom atendimento</td><td>R$ ${gorjeta}</td></tr>` : ''}
     <tr class="total"><td>Pagamento</td><td>R$ ${atual.pago}</td></tr></table>

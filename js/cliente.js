@@ -109,6 +109,20 @@ export function fiosDoPerfil(pf) {
       larg: .00055, onda: tx.onda * entre(.75, 1.2), freq: tx.freq * entre(.9, 1.1), gravidade: tx.gravidade,
     });
   }
+  // contorno crescido: penugem fora da linha (nuca, costeletas, em volta da orelha e um pouco na testa).
+  // É o que o pezinho tira. Em cabelo comprido de mulher fica escondido, então não entra.
+  if (!pf.mulher || pf.tamanho === 'curto') {
+    const fase = entre(0, 6.28);
+    for (let i = 0; i < 2800; i++) {
+      const g = entre(-180, 180), a = Math.abs(g), az = g * GR;
+      const fundo = a < 45 ? .07 : a < 100 ? .13 : .26;
+      const y = linha(az) - .02 - Math.random() ** 1.3 * fundo;
+      if (Math.random() > (a < 45 ? .2 : a < 100 ? .65 : 1) * (.6 + .4 * Math.sin(g * .21 + y * 38 + fase))) continue;
+      const n = dir(az, y);
+      if (Math.hypot(Math.abs(n[0]) - 1, n[1] + .02, n[2]) < .3) continue;   // orelha
+      fios.push({ n, len: entre(.006, .017), grupo: GRUPO.CABELO, fora: 1, groom: tangente(n, [entre(-.4, .4), -1, 0]), cor: varia(pf.cor), lift: entre(.15, .35), larg: .0005, onda: .12 });
+    }
+  }
   // sobrancelhas
   for (const lado of [-1, 1]) for (let i = 0; i < 260; i++) {
     const u = Math.random(), az = lado * (7 + u * 27) * GR;
@@ -388,7 +402,7 @@ export function possivel(fios, corte) {
   }
   for (let i = 0; i < fios.length; i += 9) {
     const f = fios[i];
-    if (f.grupo !== GRUPO.CABELO) continue;
+    if (f.grupo !== GRUPO.CABELO || f.fora) continue;
     total++;
     const o = f.len * 1000, quer = corte.f(f.n, 999), real = clamp(corte.f(f.n, o), 0, o);
     if (quer < 900 && !corte.menos && quer > o * 1.08 + 4) falta++;
@@ -427,7 +441,8 @@ export function alvos(cabelo, pedido) {
     const n = [cabelo.nor[i * 3], cabelo.nor[i * 3 + 1], cabelo.nor[i * 3 + 2]];
     const g = cabelo.grupo[i], o = cabelo.orig[i] * 1000;
     let mm = o;
-    if (g === GRUPO.CABELO) { mm = pedido.corte.f(n, o); if (pedido.corte.marca(n)) t.desenho[i] = 1; }
+    if (cabelo.fora[i]) mm = 0;   // pezinho: fora da linha sai tudo
+    else if (g === GRUPO.CABELO) { mm = pedido.corte.f(n, o); if (pedido.corte.marca(n)) t.desenho[i] = 1; }
     else if (g === GRUPO.SOBRANCELHA) mm = pedido.risco && n[0] > .36 && n[0] < .43 ? 0 : o;
     else mm = pedido.barba.f(g, n, o);
     t[i] = clamp(mm, 0, o) / 1000;
@@ -437,8 +452,9 @@ export function alvos(cabelo, pedido) {
 
 export function avaliar(cabelo, alvo) {
   const partes = {};
-  let riscos = 0, riscados = 0;
+  let riscos = 0, riscados = 0, pez = 0, limpos = 0;
   for (let i = 0; i < cabelo.N; i++) {
+    if (cabelo.fora[i]) { pez++; if (cabelo.len[i] < .0025) limpos++; continue; }
     if (alvo.desenho?.[i]) { riscos++; if (cabelo.len[i] < .0016) riscados++; }
     const nome = cabelo.grupo[i] === 0 ? 'cabelo' : cabelo.grupo[i] === 1 ? 'sobrancelha' : 'barba';
     const p = partes[nome] ||= { precisa: 0, certo: 0, falta: 0, fora: 0, manter: 0, estragou: 0 };
@@ -469,6 +485,7 @@ export function avaliar(cabelo, alvo) {
   }
   // o desenho conta à parte: é fino, sumiria no meio do resto
   if (riscos) { saida.desenho = Math.round(100 * riscados / riscos); soma += saida.desenho * 1.2; peso += 1.2; }
+  if (pez) { saida.pezinho = Math.round(100 * limpos / pez); soma += saida.pezinho * 1.2; peso += 1.2; }
   saida.nota = Math.round(soma / peso);
   return saida;
 }
